@@ -1,0 +1,282 @@
+package serverhaven.ui;
+
+import serverhaven.core.Eula;
+import serverhaven.core.PortCheck;
+import serverhaven.core.PropertiesFile;
+import serverhaven.core.ServerInstance;
+import serverhaven.core.ServerInstance.State;
+import serverhaven.core.ServerManager;
+import serverhaven.core.ServerOptions;
+
+import javax.swing.BorderFactory;
+import javax.swing.Box;
+import javax.swing.JLabel;
+import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.SwingUtilities;
+import javax.swing.Timer;
+import java.awt.BorderLayout;
+import java.awt.CardLayout;
+import java.awt.FlowLayout;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.List;
+
+/**
+ * Everything about one server: status and controls on top, then Console, Whitelist and Settings tabs with shortcuts to
+ * the server's folders beside them.
+ */
+final class ServerPanel extends JPanel {
+    private final ServerInstance server;
+    private final ServerManager manager;
+    private final JLabel subtitle = new ClippedLabel("");
+    private final JLabel status = new ClippedLabel("");
+    private final ThemedButton start = new ThemedButton("Start", ThemedButton.Kind.PRIMARY);
+    private final ThemedButton stop = new ThemedButton("Stop", ThemedButton.Kind.DEFAULT);
+    private final ThemedButton restart = new ThemedButton("Restart", ThemedButton.Kind.DEFAULT);
+    private final ThemedButton kill = new ThemedButton("Kill", ThemedButton.Kind.DANGER);
+    private final ThemedButton delete = new ThemedButton("Delete", ThemedButton.Kind.DANGER);
+    private final ConsolePanel console;
+    private final Runnable afterDelete;
+    private final CardLayout pageLayout = new CardLayout();
+    private final JPanel pages = new JPanel(pageLayout);
+    private final TabBar tabBar;
+    private final WhitelistPanel whitelist;
+    private final SettingsPanel settings;
+    private final Timer clock = new Timer(1000, e -> refreshStatus());
+    private int maxPlayers = ServerOptions.DEFAULTS.maxPlayers();
+
+    ServerPanel(ServerInstance server, ServerManager manager) {
+        this(server, manager, () -> { });
+    }
+
+    ServerPanel(ServerInstance server, ServerManager manager, Runnable afterDelete) {
+        super(new BorderLayout(0, 14));
+        this.server = server;
+        this.manager = manager;
+        this.afterDelete = afterDelete;
+        setOpaque(false);
+        setBorder(BorderFactory.createEmptyBorder(22, 26, 22, 26));
+
+        console = new ConsolePanel(server);
+        whitelist = new WhitelistPanel(server);
+        settings = new SettingsPanel(server, this::refreshSubtitle, () -> confirmPort(false));
+        pages.setOpaque(false);
+        pages.add(console, "0");
+        pages.add(whitelist, "1");
+        pages.add(settings, "2");
+        tabBar = new TabBar(this::onTab, "Console", "Whitelist", "Settings");
+
+        JPanel body = new JPanel(new BorderLayout());
+        body.setOpaque(false);
+        JPanel tabRow = new JPanel(new BorderLayout());
+        tabRow.setOpaque(false);
+        tabRow.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.BORDER));
+        tabRow.add(tabBar, BorderLayout.WEST);
+        tabRow.add(buildFolderButtons(), BorderLayout.EAST);
+        body.add(tabRow, BorderLayout.NORTH);
+        body.add(pages, BorderLayout.CENTER);
+
+        add(buildHeader(), BorderLayout.NORTH);
+        add(body, BorderLayout.CENTER);
+        tabBar.select(0);
+
+        start.addActionListener(e -> onStart());
+        stop.addActionListener(e -> server.stop());
+        restart.addActionListener(e -> {
+            if (confirmPort(false)) {
+                server.restart();
+            }
+        });
+        kill.addActionListener(e -> onKill());
+        delete.addActionListener(e -> onDelete());
+
+        server.attach(new ServerInstance.Listener() {
+            @Override
+            public void onState(State state) {
+                SwingUtilities.invokeLater(ServerPanel.this::refresh);
+            }
+
+            @Override
+            public void onPlayers(List<String> players) {
+                SwingUtilities.invokeLater(ServerPanel.this::refreshStatus);
+            }
+        });
+        refreshSubtitle();
+        refresh();
+    }
+
+    void showConsole() {
+        tabBar.select(0);
+    }
+
+    /** Stops this page's timers. */
+    void dispose() {
+        clock.stop();
+        console.dispose();
+    }
+
+    private void onTab(int index) {
+        pageLayout.show(pages, Integer.toString(index));
+        if (index == 1) {
+            whitelist.reload();
+        } else if (index == 2) {
+            settings.reload();
+        }
+    }
+
+    private JPanel buildHeader() {
+        JLabel title = Theme.heading(server.name(), 24);
+        subtitle.setForeground(Theme.MUTED);
+        status.setForeground(Theme.TEXT);
+        status.setIconTextGap(8);
+
+        JPanel left = new JPanel(new BorderLayout(0, 4));
+        left.setOpaque(false);
+        left.add(title, BorderLayout.NORTH);
+        left.add(subtitle, BorderLayout.CENTER);
+        left.add(status, BorderLayout.SOUTH);
+
+        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        buttons.setOpaque(false);
+        buttons.add(start);
+        buttons.add(stop);
+        buttons.add(restart);
+        buttons.add(kill);
+        buttons.add(Box.createHorizontalStrut(10));
+        buttons.add(delete);
+
+        JPanel header = new JPanel(new BorderLayout(16, 0));
+        header.setOpaque(false);
+        header.add(left, BorderLayout.CENTER);
+        JPanel east = new JPanel(new BorderLayout());
+        east.setOpaque(false);
+        east.add(buttons, BorderLayout.NORTH);
+        header.add(east, BorderLayout.EAST);
+        return header;
+    }
+
+    private void refreshSubtitle() {
+        double gb = server.profile().ramMb() / 1024.0;
+        String build = server.profile().build();
+        subtitle.setText(server.profile().typeAndVersion() + (build.isBlank() ? "" : " (" + build + ")") + "   |   "
+                + String.format(gb == Math.floor(gb) ? "%.0f GB RAM" : "%.2f GB RAM", gb) + "   |   "
+                + server.profile().dir());
+    }
+
+    private void refresh() {
+        State s = server.state();
+        start.setEnabled(s == State.STOPPED);
+        stop.setEnabled(s == State.STARTING || s == State.RUNNING);
+        restart.setEnabled(s == State.RUNNING);
+        kill.setEnabled(s != State.STOPPED);
+        delete.setEnabled(s == State.STOPPED);
+        delete.setToolTipText(s == State.STOPPED
+                ? "Delete this server and, if you like, keep a zip of its world"
+                : "Stop the server before deleting it");
+        if (s == State.RUNNING) {
+            maxPlayers = readMaxPlayers();
+        }
+        if (s == State.STOPPED) {
+            clock.stop();
+        } else {
+            clock.start();
+        }
+        refreshStatus();
+    }
+
+    private void refreshStatus() {
+        State s = server.state();
+        status.setIcon(Icons.dot(Icons.colorFor(s), 11));
+        status.setText(switch (s) {
+            case STOPPED -> "Stopped";
+            case STARTING -> "Starting...  " + clockText(server.uptime());
+            case STOPPING -> "Stopping...  saving the world";
+            case RUNNING -> "Running   |   " + server.players().size() + " / " + maxPlayers + " players   |   up "
+                    + clockText(server.uptime());
+        });
+    }
+
+    private static String clockText(Duration d) {
+        long s = d.toSeconds();
+        return String.format("%d:%02d:%02d", s / 3600, (s / 60) % 60, s % 60);
+    }
+
+    private int readMaxPlayers() {
+        try {
+            if (Files.isRegularFile(server.profile().propertiesPath())) {
+                return ServerOptions.from(PropertiesFile.load(server.profile().propertiesPath())).maxPlayers();
+            }
+        } catch (IOException ignored) { }
+        return ServerOptions.DEFAULTS.maxPlayers();
+    }
+
+    private void onStart() {
+        try {
+            if (!Eula.isAccepted(server.profile().dir())) {
+                if (!EulaDialog.ask(this)) {
+                    return;
+                }
+                Eula.accept(server.profile().dir());
+            }
+            if (!confirmPort(true)) {
+                return;
+            }
+            server.start();
+            showConsole();
+        } catch (IOException | RuntimeException e) {
+            JOptionPane.showMessageDialog(this, e.getMessage(), "Couldn't start the server", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    /** Warns if the server's port is taken, and asks whether to go ahead. */
+    private boolean confirmPort(boolean checkSystem) {
+        String conflict = PortCheck.conflict(server, manager.servers(), checkSystem);
+        return conflict == null || PortDialog.confirmStart(this, server.name(), conflict);
+    }
+
+    private void onKill() {
+        int answer = JOptionPane.showConfirmDialog(this,
+                "Kill the server process right now?\nAnything since the last save may be lost. Use Stop for a clean shutdown.",
+                "Kill server", JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE);
+        if (answer == JOptionPane.OK_OPTION) {
+            server.kill();
+        }
+    }
+
+    private void onDelete() {
+        if (DeleteServerDialog.run(this, server, manager)) {
+            afterDelete.run();
+        }
+    }
+
+    /** "Open folder", plus "Open plugins" / "Open mods" for servers that have one. */
+    private JPanel buildFolderButtons() {
+        JPanel p = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 3));
+        p.setOpaque(false);
+
+        ThemedButton folder = folderButton("Open folder", server.profile().dir());
+        folder.addActionListener(e -> Folders.open(this, server.profile().dir(), false));
+        p.add(folder);
+
+        String extras = server.profile().type().extrasFolder();
+        if (extras != null) {
+            Path extrasDir = server.profile().dir().resolve(extras);
+            ThemedButton open = folderButton("Open " + extras, extrasDir);
+            open.addActionListener(e -> Folders.open(this, extrasDir, true));
+            p.add(open);
+        }
+        return p;
+    }
+
+    private static ThemedButton folderButton(String text, Path target) {
+        ThemedButton b = new ThemedButton(text, ThemedButton.Kind.DEFAULT);
+        b.setIcon(Icons.folder(15, Theme.ACCENT));
+        b.setIconTextGap(8);
+        b.setBorder(BorderFactory.createEmptyBorder(5, 12, 5, 14));
+        b.setToolTipText(target.toString());
+        return b;
+    }
+}
