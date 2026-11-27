@@ -157,6 +157,7 @@ public final class SetupPanel extends JPanel {
     /** Picks a fresh default name, e.g. after a server was created. */
     public void resetForm() {
         nameField.setText(suggestName());
+        options.showIcon(null);
         suggestPort();
     }
 
@@ -571,7 +572,7 @@ public final class SetupPanel extends JPanel {
 
         ServerSetup.Request request = new ServerSetup.Request(
                 manager.dirFor(nameField.getText()), version, type, chosenBuild(), chosen, options.getRamMb(),
-                options.getJavaPath(), names, options.getResourcePack(), options.getPackAddress());
+                options.getJavaPath(), names, options.getResourcePack(), options.getPackAddress(), options.getNewIcon());
         setBusy(true);
         resetProgress();
 

@@ -51,7 +51,7 @@ public final class ServerManager {
             used.add(s.configuredPort());
         }
         int port = ServerOptions.DEFAULT_PORT;
-        while (used.contains(port) && port < 65535) {
+        while (used.contains(port) && port < ServerOptions.MAX_PORT) {
             port++;
         }
         return port;
@@ -231,6 +231,7 @@ public final class ServerManager {
 
     /** Asks every running server to stop and waits for them, killing any that don't finish in time. */
     public void stopAll(long timeoutMs) {
+        servers.forEach(ServerInstance::cancelAutoRestart);
         List<ServerInstance> active = servers.stream().filter(ServerInstance::isActive).toList();
         for (ServerInstance s : active) {
             s.stop();

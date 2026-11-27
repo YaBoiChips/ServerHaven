@@ -1,7 +1,9 @@
 package serverhaven.ui;
 
+import serverhaven.core.AutoRestart;
 import serverhaven.core.Ops;
 import serverhaven.core.ServerInstance;
+import serverhaven.core.ServerProfile;
 
 import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
@@ -32,6 +34,8 @@ import java.awt.datatransfer.StringSelection;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.io.IOException;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
@@ -75,10 +79,24 @@ final class ConsolePanel extends JPanel {
     private final JPanel playerRows = new JPanel();
     private final JLabel playerHeader = Theme.heading("Players online", 13);
 
+    private final JCheckBox autoRestart = new JCheckBox("Auto restart");
+    private final JComboBox<Every> autoRestartEvery = new JComboBox<>();
+    private final JLabel autoRestartHint = Theme.hint(" ");
+    private final JLabel autoRestartNote = Theme.hint(" ");
+    private boolean syncingAutoRestart;
+
     private final List<String> history = new ArrayList<>();
     private int historyIndex;
     private int lineCount;
     private boolean placeholderShown;
+
+    /** One choice of the auto restart drop-down: no timer, or a restart every so often. */
+    private record Every(Duration every) {
+        @Override
+        public String toString() {
+            return AutoRestart.label(every);
+        }
+    }
 
     ConsolePanel(ServerInstance server) {
         super(new BorderLayout(0, 10));
@@ -115,9 +133,15 @@ final class ConsolePanel extends JPanel {
             public void onPlayers(List<String> players) {
                 SwingUtilities.invokeLater(() -> showPlayers(players));
             }
+
+            @Override
+            public void onAutoRestart() {
+                SwingUtilities.invokeLater(ConsolePanel.this::updateAutoRestartHints);
+            }
         });
         incoming.addAll(existing);
         showPlayers(server.players());
+        showAutoRestart();
         updateInputState();
         flushTimer.start();
     }
@@ -204,13 +228,112 @@ final class ConsolePanel extends JPanel {
         side.setPreferredSize(new Dimension(300, 10));
         side.add(playerHeader, BorderLayout.NORTH);
         side.add(playerScroll, BorderLayout.CENTER);
-        side.add(quick, BorderLayout.SOUTH);
+        JPanel south = new JPanel(new BorderLayout(0, 14));
+        south.setOpaque(false);
+        south.add(quick, BorderLayout.NORTH);
+        south.add(buildAutoRestart(), BorderLayout.SOUTH);
+        side.add(south, BorderLayout.SOUTH);
 
         JPanel wrap = new JPanel(new BorderLayout());
         wrap.setOpaque(false);
         wrap.setBorder(BorderFactory.createEmptyBorder(0, 12, 0, 0));
         wrap.add(side);
         return wrap;
+    }
+
+    private JPanel buildAutoRestart() {
+        autoRestartEvery.addItem(new Every(null));
+        for (Duration interval : AutoRestart.INTERVALS) {
+            autoRestartEvery.addItem(new Every(interval));
+        }
+        autoRestart.setOpaque(false);
+        autoRestart.setToolTipText("Starts the server again when it stops by itself, such as after a crash. Stop and Kill "
+                + "still stop it. If it stops again soon after being restarted, it stays stopped until you start it.");
+        autoRestartEvery.setToolTipText("When stopped: restart only after the server stops by itself. Every...: also "
+                + "restart on that schedule, counted from when the server started.");
+        autoRestart.addActionListener(e -> applyAutoRestart());
+        autoRestartEvery.addActionListener(e -> applyAutoRestart());
+
+        JPanel row = new JPanel(new BorderLayout(10, 0));
+        row.setOpaque(false);
+        row.add(autoRestart, BorderLayout.WEST);
+        row.add(autoRestartEvery, BorderLayout.CENTER);
+
+        JPanel hints = new JPanel(new GridLayout(0, 1, 0, 2));
+        hints.setOpaque(false);
+        hints.add(autoRestartHint);
+        hints.add(autoRestartNote);
+
+        JPanel block = new JPanel(new BorderLayout(0, 6));
+        block.setOpaque(false);
+        block.add(row, BorderLayout.NORTH);
+        block.add(hints, BorderLayout.CENTER);
+        return block;
+    }
+
+    /** Shows the server's saved auto restart setting. */
+    private void showAutoRestart() {
+        AutoRestart saved = server.profile().autoRestart();
+        syncingAutoRestart = true;
+        try {
+            autoRestart.setSelected(saved.enabled());
+            Every match = null;
+            for (int i = 0; i < autoRestartEvery.getItemCount(); i++) {
+                if (java.util.Objects.equals(autoRestartEvery.getItemAt(i).every(), saved.every())) {
+                    match = autoRestartEvery.getItemAt(i);
+                }
+            }
+            if (match == null) {
+                match = new Every(saved.every());
+                autoRestartEvery.addItem(match);
+            }
+            autoRestartEvery.setSelectedItem(match);
+        } finally {
+            syncingAutoRestart = false;
+        }
+        updateAutoRestartHints();
+    }
+
+    /** Saves what the check box and drop-down say as the server's auto restart setting. */
+    private void applyAutoRestart() {
+        if (syncingAutoRestart) {
+            return;
+        }
+        ServerProfile profile = server.profile();
+        AutoRestart before = profile.autoRestart();
+        AutoRestart chosen = new AutoRestart(autoRestart.isSelected(), ((Every) autoRestartEvery.getSelectedItem()).every());
+        if (chosen.equals(before)) {
+            updateAutoRestartHints();
+            return;
+        }
+        profile.setAutoRestart(chosen);
+        try {
+            profile.save();
+        } catch (IOException e) {
+            profile.setAutoRestart(before);
+            showAutoRestart();
+            JOptionPane.showMessageDialog(this, "Couldn't save the auto restart setting:\n" + e.getMessage(),
+                    "Save failed", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+        updateAutoRestartHints();
+    }
+
+    private void updateAutoRestartHints() {
+        boolean on = autoRestart.isSelected();
+        Duration every = ((Every) autoRestartEvery.getSelectedItem()).every();
+        autoRestartEvery.setEnabled(on);
+        boolean gaveUp = on && server.autoRestartGaveUp();
+        if (!on) {
+            autoRestartHint.setText("Off: a server that stops by itself stays stopped.");
+            autoRestartNote.setText(" ");
+        } else {
+            autoRestartHint.setText(every == null ? "Starts it again if it stops by itself."
+                    : "Restarts " + AutoRestart.label(every).toLowerCase(Locale.ROOT) + " and if it stops by itself.");
+            autoRestartNote.setText(gaveUp ? "Crashed again after restarting. Start it yourself."
+                    : "A crash right after a restart isn't retried.");
+        }
+        autoRestartNote.setForeground(gaveUp ? Theme.WARN : Theme.MUTED);
     }
 
     private ThemedButton quickButton(String text, String command) {

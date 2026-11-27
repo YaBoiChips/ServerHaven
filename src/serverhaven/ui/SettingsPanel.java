@@ -1,6 +1,7 @@
 package serverhaven.ui;
 
 import serverhaven.core.PropertiesFile;
+import serverhaven.core.ServerIcon;
 import serverhaven.core.ServerInstance;
 import serverhaven.core.ServerOptions;
 import serverhaven.core.ServerProfile;
@@ -19,7 +20,7 @@ import java.nio.file.Path;
 import java.util.function.BooleanSupplier;
 
 /**
- * Edit a server's settings: port, game mode, difficulty, world, resource pack, distances, MOTD, player cap, spawn
+ * Edit a server's settings: port, game mode, difficulty, world, resource pack, distances, MOTD, icon, player cap, spawn
  * protection, flight..., plus RAM and the Java path.
  */
 final class SettingsPanel extends JPanel {
@@ -96,6 +97,8 @@ final class SettingsPanel extends JPanel {
         }
         options.setOptions(current);
         options.setServerDir(profile.dir());
+        server.refreshIcon();
+        options.showIcon(server.icon());
         options.setResourcePack(profile.resourcePack(), profile.packAddress());
         options.setMinecraftVersion(profile.version());
         options.setRamMb(profile.ramMb());
@@ -118,6 +121,11 @@ final class SettingsPanel extends JPanel {
         }
         ServerOptions chosen = options.getOptions();
         try {
+            if (options.getNewIcon() != null) {
+                ServerIcon.write(profile.dir(), options.getNewIcon());
+            } else if (options.isIconRemoved()) {
+                ServerIcon.remove(profile.dir());
+            }
             Path file = profile.propertiesPath();
             PropertiesFile props = Files.isRegularFile(file) ? PropertiesFile.load(file) : PropertiesFile.empty();
             chosen.applyTo(props, profile.version());
@@ -139,6 +147,8 @@ final class SettingsPanel extends JPanel {
             server.sendCommand("whitelist " + (chosen.whitelist() ? "on" : "off"));
         }
         savedWhitelist = chosen.whitelist();
+        server.refreshIcon();
+        options.showIcon(server.icon());
         onSaved.run();
 
         if (restart && running) {

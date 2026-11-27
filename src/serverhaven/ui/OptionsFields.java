@@ -24,6 +24,7 @@ import java.awt.BorderLayout;
 import java.awt.Dialog;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
+import java.awt.image.BufferedImage;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.text.DecimalFormat;
@@ -31,17 +32,19 @@ import java.util.concurrent.ExecutionException;
 
 /**
  * The settings every server has: port, game mode, difficulty, world, resource pack, render and simulation distance,
- * RAM, message of the day, player cap, spawn protection, flight, the Nether, command blocks and the whitelist.
+ * RAM, message of the day, icon, player cap, spawn protection, flight, the Nether, command blocks and the whitelist.
  */
 public final class OptionsFields {
     private static final int RAM_STEP_MB = 256;
     private static final int MIN_RAM_MB = 512;
     private static final String SIMULATION_HINT = "Chunks that run mobs and crops. Lower = less lag.";
     private static final String SIMULATION_UNSUPPORTED = "Only exists in Minecraft 1.18 and newer.";
+    private static final String PORT_HINT = "From " + ServerOptions.MIN_PORT + " to " + ServerOptions.MAX_PORT
+            + ". One server per port.";
     private static final String WORLD_HINT = "Names the folder the world is saved in.";
     private static final String PACK_HINT = "Offered to players when they join. Folder or .zip.";
 
-    private final NumberField port = new NumberField(1, 65535, ServerOptions.DEFAULT_PORT);
+    private final NumberField port = new NumberField(ServerOptions.MIN_PORT, ServerOptions.MAX_PORT, ServerOptions.DEFAULT_PORT);
     private final JComboBox<ServerOptions.GameMode> gameMode = new JComboBox<>(ServerOptions.GameMode.values());
     private final JComboBox<ServerOptions.Difficulty> difficulty = new JComboBox<>(ServerOptions.Difficulty.values());
     private final JComboBox<String> levelName = new JComboBox<>();
@@ -59,6 +62,7 @@ public final class OptionsFields {
     private final JSlider ram;
     private final JLabel ramValue = new JLabel();
     private final JTextField motd = new JTextField(ServerOptions.DEFAULTS.motd());
+    private final IconPicker icon = new IconPicker(this::updateIconHint);
     private final NumberField maxPlayers = new NumberField(1, 1000, ServerOptions.DEFAULTS.maxPlayers());
     private final NumberField spawnProtection = new NumberField(0, ServerOptions.MAX_SPAWN_PROTECTION,
             ServerOptions.DEFAULTS.spawnProtection());
@@ -71,6 +75,8 @@ public final class OptionsFields {
     private final int physicalMb = SystemInfo.totalMemoryMb();
 
     private Form.Row simulationRow;
+    private Form.Row portRow;
+    private Form.Row iconRow;
     private Form.Row levelRow;
     private Form.Row packRow;
     private Form.Row packAddressRow;
@@ -100,7 +106,8 @@ public final class OptionsFields {
         for (JCheckBox box : new JCheckBox[] {allowFlight, allowNether, commandBlocks, whitelist}) {
             box.setOpaque(false);
         }
-        port.setToolTipText("The port players connect to. Each server running at the same time needs its own.");
+        port.setToolTipText("The port players connect to, from " + ServerOptions.MIN_PORT + " to " + ServerOptions.MAX_PORT
+                + ". Each server running at the same time needs its own.");
         gameMode.setToolTipText("What new players start in. Players who have joined before keep the mode they were in.");
         difficulty.setToolTipText("How hard the world is: mob damage, hunger and whether hostile mobs spawn.");
         allowFlight.setToolTipText("Without this, the server kicks anyone it thinks is flying. "
@@ -128,6 +135,8 @@ public final class OptionsFields {
         form.row("Memory (RAM)", sliderRow(ram, ramValue),
                 "Your PC has " + formatRam(physicalMb) + ". 2-4 GB suits most servers.");
         form.row("Message of the day", motd, "Shown in the server list. \\n makes a new line.");
+        iconRow = form.row("Server icon", icon, icon.hint());
+        updateIconHint();
         JPanel players = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         players.setOpaque(false);
         players.add(maxPlayers);
@@ -135,7 +144,7 @@ public final class OptionsFields {
         JPanel portBox = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         portBox.setOpaque(false);
         portBox.add(port);
-        form.row("Server port", portBox, "Players connect on this. One server per port.");
+        portRow = form.row("Server port", portBox, PORT_HINT);
         form.row("Game mode", comboBox(gameMode), "What new players start in.");
         form.row("Difficulty", comboBox(difficulty), "Mob damage and hunger. Peaceful: no hostile mobs.");
 
@@ -184,6 +193,7 @@ public final class OptionsFields {
     /** Tells the fields which folder the server lives in. */
     public void setServerDir(Path dir) {
         serverDir = dir;
+        icon.setExistingServer(dir != null);
         refreshWorlds();
         updateWorldRow();
     }
@@ -416,6 +426,7 @@ public final class OptionsFields {
         commandBlocks.setSelected(o.commandBlocks());
         whitelist.setSelected(o.whitelist());
         port.setValue(o.port());
+        updatePortHint(o.port());
         gameMode.setSelectedItem(o.gameMode());
         difficulty.setSelectedItem(o.difficulty());
         setLevelName(o.levelName());
@@ -432,6 +443,20 @@ public final class OptionsFields {
     /** Sets the port box, e.g. to a free one for a new server. */
     public void setPort(int value) {
         port.setValue(value);
+        updatePortHint(port.getValue());
+    }
+
+    /** Warns under the port box when a server's own port was outside the allowed range and has been moved into it. */
+    private void updatePortHint(int requested) {
+        if (portRow == null) {
+            return;
+        }
+        boolean outside = requested < ServerOptions.MIN_PORT || requested > ServerOptions.MAX_PORT;
+        if (outside) {
+            portRow.setHint("Was on port " + requested + ", outside the range. Saving changes it.", true);
+        } else {
+            portRow.setHint(PORT_HINT);
+        }
     }
 
     public String getLevelName() {
@@ -459,6 +484,27 @@ public final class OptionsFields {
         updatePackRows();
     }
 
+    /** Shows the icon the server has now (null for none) and drops any image chosen but not yet used. */
+    public void showIcon(BufferedImage current) {
+        icon.reset(current);
+    }
+
+    /** The new 64 x 64 icon chosen for the server, or null if none was chosen. */
+    public BufferedImage getNewIcon() {
+        return icon.newIcon();
+    }
+
+    /** Whether the user asked for the server's icon to be removed. */
+    public boolean isIconRemoved() {
+        return icon.removalRequested();
+    }
+
+    private void updateIconHint() {
+        if (iconRow != null) {
+            iconRow.setHint(icon.hint(), icon.hintIsWarning());
+        }
+    }
+
     public String getJavaPath() {
         return javaPath.getText().strip();
     }
@@ -476,6 +522,7 @@ public final class OptionsFields {
         viewDistance.setEnabled(enabled);
         ram.setEnabled(enabled);
         motd.setEnabled(enabled);
+        icon.setEnabled(enabled);
         maxPlayers.setEnabled(enabled);
         port.setEnabled(enabled);
         gameMode.setEnabled(enabled);

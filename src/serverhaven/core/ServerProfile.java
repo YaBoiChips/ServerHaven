@@ -27,6 +27,7 @@ public final class ServerProfile {
     private String launch = DEFAULT_LAUNCH;
     private String resourcePack = "";
     private String packAddress = "";
+    private volatile AutoRestart autoRestart = AutoRestart.OFF;
 
     public ServerProfile(Path dir, String version, int ramMb, int javaMajor, String javaPath) {
         this.dir = dir;
@@ -58,6 +59,7 @@ public final class ServerProfile {
         profile.launch = launch.isEmpty() ? DEFAULT_LAUNCH : launch;
         profile.resourcePack = p.getProperty("resourcePack", "").strip();
         profile.packAddress = p.getProperty("packAddress", "").strip();
+        profile.autoRestart = AutoRestart.parse(p.getProperty("autoRestart"), p.getProperty("autoRestartEvery"));
         return profile;
     }
 
@@ -72,6 +74,8 @@ public final class ServerProfile {
         p.setProperty("javaPath", javaPath);
         p.setProperty("resourcePack", resourcePack);
         p.setProperty("packAddress", packAddress);
+        p.setProperty("autoRestart", Boolean.toString(autoRestart.enabled()));
+        p.setProperty("autoRestartEvery", autoRestart.everyText());
         try (Writer w = Files.newBufferedWriter(dir.resolve(META_FILE), StandardCharsets.UTF_8)) {
             p.store(w, "Server Haven server settings");
         }
@@ -195,6 +199,15 @@ public final class ServerProfile {
 
     public void setPackAddress(String packAddress) {
         this.packAddress = packAddress == null ? "" : packAddress.strip();
+    }
+
+    /** Whether, and when, the server starts itself again. */
+    public AutoRestart autoRestart() {
+        return autoRestart;
+    }
+
+    public void setAutoRestart(AutoRestart autoRestart) {
+        this.autoRestart = autoRestart == null ? AutoRestart.OFF : autoRestart;
     }
 
     public String javaExecutable() {

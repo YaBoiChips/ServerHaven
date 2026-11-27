@@ -62,7 +62,11 @@ public record ServerOptions(String motd, int maxPlayers, int viewDistance, int s
     public static final int MIN_SIMULATION_DISTANCE = 3;
     public static final int MAX_SIMULATION_DISTANCE = 32;
     public static final int MAX_SPAWN_PROTECTION = 1000;
-    public static final int DEFAULT_PORT = 25565;
+    /** The lowest port a server can be given. */
+    public static final int MIN_PORT = 25565;
+    /** The highest port a server can be given. */
+    public static final int MAX_PORT = 65535;
+    public static final int DEFAULT_PORT = MIN_PORT;
     public static final String DEFAULT_LEVEL_NAME = "world";
 
     /** Folders a server keeps its own things in, which a world can't take the name of. */

@@ -1,5 +1,6 @@
 package serverhaven.core;
 
+import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.InterruptedIOException;
 import java.nio.file.FileVisitResult;
@@ -95,7 +96,14 @@ public final class ServerSetup {
             String javaPath,
             List<String> whitelist,
             String resourcePack,
-            String packAddress) {
+            String packAddress,
+            BufferedImage icon) {
+        /** Without an icon. */
+        public Request(Path dir, McVersion version, ServerType type, String build, ServerOptions options, int ramMb,
+                       String javaPath, List<String> whitelist, String resourcePack, String packAddress) {
+            this(dir, version, type, build, options, ramMb, javaPath, whitelist, resourcePack, packAddress, null);
+        }
+
         /** Without a resource pack. */
         public Request(Path dir, McVersion version, ServerType type, String build, ServerOptions options, int ramMb,
                        String javaPath, List<String> whitelist) {
@@ -197,6 +205,10 @@ public final class ServerSetup {
             profile.setResourcePack(req.resourcePack());
             profile.setPackAddress(req.packAddress());
             profile.save();
+            if (req.icon() != null) {
+                ServerIcon.write(req.dir(), req.icon());
+                instance.refreshIcon();
+            }
 
             List<String> unresolved = new ArrayList<>();
             if (req.options().whitelist() && !req.whitelist().isEmpty()) {

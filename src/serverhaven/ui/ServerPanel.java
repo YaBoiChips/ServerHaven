@@ -103,6 +103,11 @@ final class ServerPanel extends JPanel {
             public void onPlayers(List<String> players) {
                 SwingUtilities.invokeLater(ServerPanel.this::refreshStatus);
             }
+
+            @Override
+            public void onAutoRestart() {
+                SwingUtilities.invokeLater(ServerPanel.this::refreshStatus);
+            }
         });
         refreshSubtitle();
         refresh();
@@ -191,12 +196,23 @@ final class ServerPanel extends JPanel {
         State s = server.state();
         status.setIcon(Icons.dot(Icons.colorFor(s), 11));
         status.setText(switch (s) {
-            case STOPPED -> "Stopped";
+            case STOPPED -> "Stopped" + autoRestartNote(s);
             case STARTING -> "Starting...  " + clockText(server.uptime());
             case STOPPING -> "Stopping...  saving the world";
             case RUNNING -> "Running   |   " + server.players().size() + " / " + maxPlayers + " players   |   up "
-                    + clockText(server.uptime());
+                    + clockText(server.uptime()) + autoRestartNote(s);
         });
+    }
+
+    private String autoRestartNote(State s) {
+        if (s == State.STOPPED) {
+            if (server.autoRestartPending()) {
+                return "   |   restarting by itself";
+            }
+            return server.autoRestartGaveUp() ? "   |   crashed again after a restart. Start it yourself" : "";
+        }
+        Duration left = server.untilScheduledRestart();
+        return left == null ? "" : "   |   restarts in " + clockText(left);
     }
 
     private static String clockText(Duration d) {

@@ -1,5 +1,6 @@
 package serverhaven.core;
 
+import java.awt.image.BufferedImage;
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.IOException;
@@ -13,9 +14,13 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -29,11 +34,20 @@ public final class ServerInstance {
         default void onLine(String line) {}
         default void onState(State state) {}
         default void onPlayers(List<String> players) {}
+        default void onIcon() {}
+        default void onAutoRestart() {}
     }
 
     /** How long a graceful stop gets before the process is killed. */
     private static final long STOP_GRACE_SECONDS = 90;
     private static final int MAX_LOG_LINES = 5000;
+    private static final Duration RESTART_DELAY = Duration.ofSeconds(5);
+    private static final Duration STABLE_AFTER = Duration.ofMinutes(2);
+    private static final ScheduledExecutorService TIMER = Executors.newSingleThreadScheduledExecutor(task -> {
+        Thread thread = new Thread(task, "auto-restart");
+        thread.setDaemon(true);
+        return thread;
+    });
 
     private static final Pattern DONE = Pattern.compile("Done \\([\\d.,]+s\\)!");
     private static final Pattern JOINED = Pattern.compile("\\]: ([\\w.]{1,17}) joined the game\\s*$");
@@ -58,6 +72,23 @@ public final class ServerInstance {
     private volatile int activePort;
     /** The resource pack being served for this run, if any. */
     private ResourcePackHost.Handle packHandle;
+    private volatile BufferedImage icon;
+    private volatile boolean iconLoaded;
+
+    /** How long after it stops by itself the server is started again. */
+    volatile Duration restartDelay = RESTART_DELAY;
+    /** How long a restarted server has to keep running to count as having started properly. */
+    volatile Duration stableAfter = STABLE_AFTER;
+    /** Whether this run was asked to stop, by Server Haven or from the console. */
+    private volatile boolean stopRequested;
+    /** Whether Server Haven started this run itself, after a crash or on a timer, rather than the user. */
+    private boolean startedAutomatically;
+    private boolean restartAutomatically;
+    private volatile Instant runningSince;
+    private volatile boolean autoRestartGaveUp;
+    private volatile Instant recoveryAt;
+    private ScheduledFuture<?> recovery;
+    private ScheduledFuture<?> scheduleCheck;
 
     public ServerInstance(ServerProfile profile) {
         this.profile = profile;
@@ -69,6 +100,24 @@ public final class ServerInstance {
 
     public String name() {
         return profile.name();
+    }
+
+    /** The server's server-icon.png, or null if it has none or it can't be read. */
+    public BufferedImage icon() {
+        if (!iconLoaded) {
+            icon = ServerIcon.load(profile.dir());
+            iconLoaded = true;
+        }
+        return icon;
+    }
+
+    /** Re-reads server-icon.png and tells the listeners. */
+    public void refreshIcon() {
+        icon = ServerIcon.load(profile.dir());
+        iconLoaded = true;
+        for (Listener l : listeners) {
+            l.onIcon();
+        }
     }
 
     public State state() {
@@ -162,7 +211,11 @@ public final class ServerInstance {
     }
 
     /** Launches the server jar with the given heap size. */
-    public synchronized void start(int ramMb) throws IOException {
+    public void start(int ramMb) throws IOException {
+        launch(ramMb, false);
+    }
+
+    private synchronized void launch(int ramMb, boolean automatically) throws IOException {
         if (state != State.STOPPED) {
             throw new IllegalStateException("The server is already " + state.name().toLowerCase() + ".");
         }
@@ -210,8 +263,19 @@ public final class ServerInstance {
         startedAt = Instant.now();
         players.clear();
         restartPending = false;
+        restartAutomatically = false;
+        stopRequested = false;
+        startedAutomatically = automatically;
+        runningSince = null;
+        boolean hadGivenUp = autoRestartGaveUp;
+        autoRestartGaveUp = false;
+        cancelRecovery();
+        scheduleCheck = TIMER.scheduleWithFixedDelay(this::checkSchedule, 1, 1, TimeUnit.SECONDS);
         note("Starting " + profile.name() + " (" + profile.typeAndVersion() + ", " + ramMb + " MB)");
         setState(State.STARTING);
+        if (hadGivenUp) {
+            fireAutoRestart();
+        }
 
         Thread reader = new Thread(() -> pump(p), "console-" + profile.name());
         reader.setDaemon(true);
@@ -226,6 +290,7 @@ public final class ServerInstance {
             if (p == null || state == State.STOPPING) {
                 return;
             }
+            stopRequested = true;
             setState(State.STOPPING);
             sendCommand("stop");
         }
@@ -254,12 +319,24 @@ public final class ServerInstance {
             return;
         }
         restartPending = true;
+        restartAutomatically = false;
+        stop();
+    }
+
+    private synchronized void scheduledRestart() {
+        if (process == null || state != State.RUNNING) {
+            return;
+        }
+        restartPending = true;
+        restartAutomatically = true;
         stop();
     }
 
     /** Ends the process immediately. */
     public synchronized void kill() {
         restartPending = false;
+        stopRequested = true;
+        cancelRecovery();
         if (process != null) {
             note("Killing the server process.");
             process.destroyForcibly();
@@ -277,6 +354,9 @@ public final class ServerInstance {
             stdin.flush();
         } catch (IOException e) {
             return false;
+        }
+        if (command.strip().equalsIgnoreCase("stop")) {
+            stopRequested = true;
         }
         appendLog("> " + command);
         return true;
@@ -313,6 +393,10 @@ public final class ServerInstance {
         }
 
         boolean restart;
+        boolean restartAuto;
+        boolean asked;
+        boolean ourRestart;
+        boolean steady;
         synchronized (this) {
             if (process != p) {
                 return;
@@ -326,7 +410,17 @@ public final class ServerInstance {
             }
             players.clear();
             restart = restartPending;
+            restartAuto = restartAutomatically;
             restartPending = false;
+            restartAutomatically = false;
+            asked = stopRequested;
+            ourRestart = startedAutomatically;
+            Instant up = runningSince;
+            steady = up != null && Duration.between(up, Instant.now()).compareTo(stableAfter) >= 0;
+            if (scheduleCheck != null) {
+                scheduleCheck.cancel(false);
+                scheduleCheck = null;
+            }
         }
         note("Server process exited (code " + exitCode + ").");
         firePlayers();
@@ -334,17 +428,118 @@ public final class ServerInstance {
 
         if (restart) {
             try {
-                start();
+                launch(profile.ramMb(), restartAuto);
             } catch (IOException | RuntimeException e) {
                 note("Couldn't restart: " + e.getMessage());
             }
+        } else if (!asked) {
+            recoverFromStop(exitCode, ourRestart, steady);
         }
+    }
+
+    /** Starts the server again after it stopped by itself, unless it was just restarted and stopped again straight away. */
+    private void recoverFromStop(int exitCode, boolean ourRestart, boolean steady) {
+        if (!profile.autoRestart().enabled()) {
+            return;
+        }
+        if (ourRestart && !steady) {
+            autoRestartGaveUp = true;
+            note("The server stopped again soon after Server Haven restarted it, so it stays stopped until you start it "
+                    + "yourself. The log above shows why.");
+            fireAutoRestart();
+            return;
+        }
+        Duration delay = restartDelay;
+        synchronized (this) {
+            if (process != null || state != State.STOPPED) {
+                return;
+            }
+            recoveryAt = Instant.now().plus(delay);
+            recovery = TIMER.schedule(this::recover, delay.toMillis(), TimeUnit.MILLISECONDS);
+        }
+        note("The server stopped by itself (exit code " + exitCode + "). Restarting it in " + delay.toSeconds()
+                + " seconds...");
+        fireAutoRestart();
+    }
+
+    private void recover() {
+        synchronized (this) {
+            recovery = null;
+            recoveryAt = null;
+            if (process != null || state != State.STOPPED || stopRequested) {
+                return;
+            }
+        }
+        if (!profile.autoRestart().enabled()) {
+            note("Auto restart was turned off, so the server stays stopped.");
+            fireAutoRestart();
+            return;
+        }
+        try {
+            launch(profile.ramMb(), true);
+        } catch (IOException | RuntimeException e) {
+            autoRestartGaveUp = true;
+            note("Couldn't restart: " + e.getMessage());
+            fireAutoRestart();
+        }
+    }
+
+    /** Stops auto restart from starting the server again, for when Server Haven is closing. */
+    public synchronized void cancelAutoRestart() {
+        stopRequested = true;
+        cancelRecovery();
+    }
+
+    private synchronized void cancelRecovery() {
+        if (recovery != null) {
+            recovery.cancel(false);
+            recovery = null;
+        }
+        recoveryAt = null;
+    }
+
+    private void checkSchedule() {
+        try {
+            AutoRestart setting = profile.autoRestart();
+            Instant since = startedAt;
+            if (!setting.scheduled() || state != State.RUNNING || stopRequested || since == null) {
+                return;
+            }
+            if (Duration.between(since, Instant.now()).compareTo(setting.every()) >= 0) {
+                note("Scheduled restart (" + AutoRestart.label(setting.every()).toLowerCase(Locale.ROOT) + ").");
+                scheduledRestart();
+            }
+        } catch (RuntimeException e) {
+            note("Auto restart hit a problem: " + e);
+        }
+    }
+
+    /** Whether the server stopped by itself and is about to be started again. */
+    public boolean autoRestartPending() {
+        return recoveryAt != null;
+    }
+
+    /** Whether the server stopped again soon after an automatic restart, so it won't be restarted again by itself. */
+    public boolean autoRestartGaveUp() {
+        return autoRestartGaveUp;
+    }
+
+    /** How long until the timer restarts the server, or null when there is no timer or the server isn't running. */
+    public Duration untilScheduledRestart() {
+        AutoRestart setting = profile.autoRestart();
+        Instant since = startedAt;
+        if (!setting.scheduled() || state != State.RUNNING || since == null) {
+            return null;
+        }
+        Duration left = setting.every().minus(Duration.between(since, Instant.now()));
+        return left.isNegative() ? Duration.ZERO : left;
     }
 
     private void handleLine(String line) {
         appendLog(line);
 
         if (state == State.STARTING && DONE.matcher(line).find()) {
+            runningSince = Instant.now();
             setState(State.RUNNING);
             return;
         }
@@ -372,6 +567,12 @@ public final class ServerInstance {
         }
         for (Listener l : listeners) {
             l.onState(next);
+        }
+    }
+
+    private void fireAutoRestart() {
+        for (Listener l : listeners) {
+            l.onAutoRestart();
         }
     }
 

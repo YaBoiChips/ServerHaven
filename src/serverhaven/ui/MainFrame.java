@@ -165,6 +165,11 @@ public final class MainFrame extends JFrame {
                     public void onState(ServerInstance.State state) {
                         SwingUtilities.invokeLater(serverList::repaint);
                     }
+
+                    @Override
+                    public void onIcon() {
+                        SwingUtilities.invokeLater(serverList::repaint);
+                    }
                 });
             }
         }
@@ -287,6 +292,8 @@ public final class MainFrame extends JFrame {
     }
 
     private static final class ServerCell extends JLabel implements ListCellRenderer<ServerInstance> {
+        private static final int TILE_SIZE = 38;
+
         ServerCell() {
             setOpaque(true);
             setBorder(BorderFactory.createEmptyBorder(6, 12, 6, 8));
@@ -303,7 +310,8 @@ public final class MainFrame extends JFrame {
                 case RUNNING -> "Running";
                 case STOPPING -> "Stopping...";
             };
-            setIcon(Icons.dot(Icons.colorFor(state), 10));
+            setIcon(new ServerTile(value.icon(), value.name(), Icons.colorFor(state),
+                    selected ? Theme.SELECTION : Theme.SIDEBAR, TILE_SIZE));
             setText("<html><b>" + escape(value.name()) + "</b><br><span style='color:#8a929e'>"
                     + escape(value.profile().typeAndVersion()) + "  -  " + stateText + "</span></html>");
             setBackground(selected ? Theme.SELECTION : Theme.SIDEBAR);
