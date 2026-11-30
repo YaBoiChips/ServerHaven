@@ -18,6 +18,7 @@ import javax.swing.ListSelectionModel;
 import javax.swing.SwingUtilities;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
+import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
@@ -26,23 +27,65 @@ import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
-/** The application window: a server list on the left, the setup form or a server's page on the right. */
+/**
+ * The application window: the Servers list on the left, and on the right the new-server form, the page of a server
+ * that is being set up, or the page of a finished server. Several servers can be set up at once; each has its own tab
+ * in the list until it is ready.
+ */
 public final class MainFrame extends JFrame {
     private static final String SETUP_CARD = "setup";
 
     private final ServerManager manager;
-    private final DefaultListModel<ServerInstance> listModel = new DefaultListModel<>();
-    private final JList<ServerInstance> serverList = new JList<>(listModel);
+    /** Each entry is a {@link ServerInstance} or a {@link SetupJob}. */
+    private final DefaultListModel<Object> listModel = new DefaultListModel<>();
+    private final JList<Object> serverList = new JList<>(listModel);
     private final CardLayout cards = new CardLayout();
     private final JPanel content = new JPanel(cards);
     private final SetupPanel setup;
     private final Map<ServerInstance, ServerPanel> panels = new HashMap<>();
     private final Set<ServerInstance> watched = new HashSet<>();
+    /** The servers being set up, which have a tab in the list but aren't servers yet. */
+    private final List<SetupJob> jobs = new ArrayList<>();
+    private int jobCounter;
+    private final SetupJob.Host jobHost = new SetupJob.Host() {
+        @Override
+        public void changed(SetupJob job) {
+            serverList.repaint();
+        }
+
+        @Override
+        public Collection<ServerInstance> servers() {
+            List<ServerInstance> all = new ArrayList<>(manager.servers());
+            for (SetupJob j : jobs) {
+                ServerInstance building = j.instance();
+                if (building != null && !all.contains(building)) {
+                    all.add(building);
+                }
+            }
+            return all;
+        }
+
+        @Override
+        public void finished(SetupJob job, ServerSetup.Result result) {
+            onSetupFinished(job, result);
+        }
+
+        @Override
+        public void dismiss(SetupJob job) {
+            removeJob(job);
+        }
+    };
     private final JLabel folderLabel = new JLabel();
     private final JLabel emptyHint = new JLabel("<html><div style='text-align:center'>No servers yet.<br>Create your first one.</div></html>", JLabel.CENTER);
     private final JPanel listCards = new JPanel(new CardLayout());
@@ -58,7 +101,7 @@ public final class MainFrame extends JFrame {
         setSize(1240, 780);
         setLocationRelativeTo(null);
 
-        setup = new SetupPanel(manager, this::onSetupFinished);
+        setup = new SetupPanel(manager, this::startSetup);
         content.setBackground(Theme.BG);
         content.add(setup, SETUP_CARD);
 
@@ -103,7 +146,7 @@ public final class MainFrame extends JFrame {
         ThemedButton newServer = new ThemedButton("+  New server", ThemedButton.Kind.PRIMARY);
         newServer.addActionListener(e -> showSetup());
 
-        JLabel caption = Theme.hint("YOUR SERVERS");
+        JLabel caption = Theme.hint("SERVERS");
         JPanel top = new JPanel(new BorderLayout(0, 14));
         top.setOpaque(false);
         top.add(brand, BorderLayout.NORTH);
@@ -154,12 +197,20 @@ public final class MainFrame extends JFrame {
         return sidebar;
     }
 
+    private static String entryName(Object entry) {
+        String name = entry instanceof SetupJob job ? job.name() : ((ServerInstance) entry).name();
+        return name.toLowerCase(Locale.ROOT);
+    }
+
     private void refreshList() {
-        ServerInstance selected = serverList.getSelectedValue();
+        Object selected = serverList.getSelectedValue();
         listModel.clear();
-        for (ServerInstance s : manager.servers()) {
-            listModel.addElement(s);
-            if (watched.add(s)) {
+        List<Object> entries = new ArrayList<>(manager.servers());
+        entries.addAll(jobs);
+        entries.sort(Comparator.comparing(MainFrame::entryName));
+        for (Object entry : entries) {
+            listModel.addElement(entry);
+            if (entry instanceof ServerInstance s && watched.add(s)) {
                 s.attach(new ServerInstance.Listener() {
                     @Override
                     public void onState(ServerInstance.State state) {
@@ -198,7 +249,12 @@ public final class MainFrame extends JFrame {
     }
 
     private void showSelection() {
-        ServerInstance s = serverList.getSelectedValue();
+        Object selected = serverList.getSelectedValue();
+        if (selected instanceof SetupJob job) {
+            cards.show(content, job.getName());
+            return;
+        }
+        ServerInstance s = (ServerInstance) selected;
         if (s == null) {
             cards.show(content, SETUP_CARD);
             return;
@@ -222,18 +278,51 @@ public final class MainFrame extends JFrame {
         }
     }
 
-    private void onSetupFinished(ServerSetup.Result result) {
+    /** Adds a tab for a server about to be built and starts building it, leaving the form free for the next one. */
+    private void startSetup(ServerSetup.Request request) {
+        SetupJob job = new SetupJob(manager, request, jobHost);
+        job.setName("setup-" + ++jobCounter);
+        jobs.add(job);
+        content.add(job, job.getName());
+        job.start();
+        refreshList();
+        serverList.setSelectedValue(job, true);
+    }
+
+    /** The server is built: its tab becomes the server's own page, and the console opens if the tab was in front. */
+    private void onSetupFinished(SetupJob job, ServerSetup.Result result) {
+        boolean wasShowing = serverList.getSelectedValue() == job;
+        jobs.remove(job);
+        content.remove(job);
         manager.add(result.instance());
         refreshList();
-        serverList.setSelectedValue(result.instance(), true);
-        ServerPanel panel = panels.get(result.instance());
-        if (panel != null) {
-            panel.showConsole();
+        if (wasShowing) {
+            serverList.setSelectedValue(result.instance(), true);
+            ServerPanel panel = panels.get(result.instance());
+            if (panel != null) {
+                panel.showConsole();
+            }
         }
     }
 
+    /** Takes a setup's tab away (it was cancelled, or its failure was dismissed). */
+    private void removeJob(SetupJob job) {
+        boolean wasShowing = serverList.getSelectedValue() == job;
+        jobs.remove(job);
+        content.remove(job);
+        job.dispose();
+        refreshList();
+        if (wasShowing) {
+            afterDelete();
+        }
+    }
+
+    private boolean settingUp() {
+        return jobs.stream().anyMatch(SetupJob::isActive);
+    }
+
     private void chooseFolder() {
-        if (manager.anyActive() || setup.isBusy()) {
+        if (manager.anyActive() || settingUp()) {
             JOptionPane.showMessageDialog(this, "Stop your servers (and finish any setup) before changing the folder.",
                     "Servers are busy", JOptionPane.INFORMATION_MESSAGE);
             return;
@@ -244,6 +333,7 @@ public final class MainFrame extends JFrame {
         if (chooser.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
             try {
                 manager.setRootDir(chooser.getSelectedFile().toPath());
+                new ArrayList<>(jobs).forEach(this::removeJob);
                 setup.resetForm();
             } catch (IOException e) {
                 JOptionPane.showMessageDialog(this, "Couldn't use that folder:\n" + e.getMessage(),
@@ -253,16 +343,18 @@ public final class MainFrame extends JFrame {
     }
 
     private void confirmExit() {
-        boolean settingUp = setup.isBusy();
+        List<SetupJob> building = jobs.stream().filter(SetupJob::isActive).toList();
         boolean running = manager.anyActive();
-        if (!settingUp && !running) {
+        if (building.isEmpty() && !running) {
             System.exit(0);
             return;
         }
 
         StringBuilder message = new StringBuilder("Closing Server Haven will:\n");
-        if (settingUp) {
+        if (building.size() == 1) {
             message.append("\n  - cancel the server that's being set up and delete its files");
+        } else if (!building.isEmpty()) {
+            message.append("\n  - cancel the ").append(building.size()).append(" servers being set up and delete their files");
         }
         if (running) {
             message.append("\n  - stop your running servers (saving their worlds)");
@@ -274,13 +366,14 @@ public final class MainFrame extends JFrame {
             return;
         }
 
-        Thread setupThread = settingUp ? setup.cancel() : null;
+        List<Thread> setupThreads = building.stream().map(SetupJob::cancel).filter(Objects::nonNull).toList();
         setEnabled(false);
         setTitle("Server Haven  -  shutting down, please wait...");
         Thread shutdown = new Thread(() -> {
             try {
-                if (setupThread != null) {
-                    setupThread.join(20_000);
+                long deadline = System.currentTimeMillis() + 20_000;
+                for (Thread setupThread : setupThreads) {
+                    setupThread.join(Math.max(1, deadline - System.currentTimeMillis()));
                 }
             } catch (InterruptedException ignored) {
                 Thread.currentThread().interrupt();
@@ -291,8 +384,9 @@ public final class MainFrame extends JFrame {
         shutdown.start();
     }
 
-    private static final class ServerCell extends JLabel implements ListCellRenderer<ServerInstance> {
+    private static final class ServerCell extends JLabel implements ListCellRenderer<Object> {
         private static final int TILE_SIZE = 38;
+        private static final String FAILED_COLOR = "#e07a7a";
 
         ServerCell() {
             setOpaque(true);
@@ -301,20 +395,31 @@ public final class MainFrame extends JFrame {
         }
 
         @Override
-        public Component getListCellRendererComponent(JList<? extends ServerInstance> list, ServerInstance value,
+        public Component getListCellRendererComponent(JList<? extends Object> list, Object value,
                                                       int index, boolean selected, boolean focus) {
-            ServerInstance.State state = value.state();
-            String stateText = switch (state) {
-                case STOPPED -> "Stopped";
-                case STARTING -> "Starting...";
-                case RUNNING -> "Running";
-                case STOPPING -> "Stopping...";
-            };
-            setIcon(new ServerTile(value.icon(), value.name(), Icons.colorFor(state),
-                    selected ? Theme.SELECTION : Theme.SIDEBAR, TILE_SIZE));
-            setText("<html><b>" + escape(value.name()) + "</b><br><span style='color:#8a929e'>"
-                    + escape(value.profile().typeAndVersion()) + "  -  " + stateText + "</span></html>");
-            setBackground(selected ? Theme.SELECTION : Theme.SIDEBAR);
+            Color ring = selected ? Theme.SELECTION : Theme.SIDEBAR;
+            if (value instanceof SetupJob job) {
+                boolean failed = job.phase() == SetupJob.Phase.FAILED;
+                setIcon(new ServerTile(job.icon(), job.name(),
+                        failed ? Theme.DANGER : Icons.colorFor(ServerInstance.State.STARTING), ring, TILE_SIZE));
+                setText("<html><b>" + escape(job.name()) + "</b><br><span style='color:#8a929e'>"
+                        + escape(job.typeAndVersion()) + "  -  </span>"
+                        + (failed ? "<span style='color:" + FAILED_COLOR + "'>" : "<span style='color:#8a929e'>")
+                        + job.statusText() + "</span></html>");
+            } else {
+                ServerInstance server = (ServerInstance) value;
+                ServerInstance.State state = server.state();
+                String stateText = switch (state) {
+                    case STOPPED -> "Stopped";
+                    case STARTING -> "Starting...";
+                    case RUNNING -> "Running";
+                    case STOPPING -> "Stopping...";
+                };
+                setIcon(new ServerTile(server.icon(), server.name(), Icons.colorFor(state), ring, TILE_SIZE));
+                setText("<html><b>" + escape(server.name()) + "</b><br><span style='color:#8a929e'>"
+                        + escape(server.profile().typeAndVersion()) + "  -  " + stateText + "</span></html>");
+            }
+            setBackground(ring);
             setForeground(Theme.TEXT);
             return this;
         }

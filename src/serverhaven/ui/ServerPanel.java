@@ -1,5 +1,6 @@
 package serverhaven.ui;
 
+import serverhaven.core.CrashAnalyzer;
 import serverhaven.core.Eula;
 import serverhaven.core.PortCheck;
 import serverhaven.core.PropertiesFile;
@@ -22,6 +23,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -45,6 +47,10 @@ final class ServerPanel extends JPanel {
     private final TabBar tabBar;
     private final WhitelistPanel whitelist;
     private final SettingsPanel settings;
+    /** The Plugins or Mods tab, for a server type that has one. */
+    private final ExtrasPanel extras;
+    private final List<JPanel> pageList = new ArrayList<>();
+    private javax.swing.JDialog crashDialog;
     private final Timer clock = new Timer(1000, e -> refreshStatus());
     private int maxPlayers = ServerOptions.DEFAULTS.maxPlayers();
 
@@ -63,11 +69,17 @@ final class ServerPanel extends JPanel {
         console = new ConsolePanel(server);
         whitelist = new WhitelistPanel(server);
         settings = new SettingsPanel(server, this::refreshSubtitle, () -> confirmPort(false));
+        String extrasTitle = server.profile().type().extrasTitle();
+        extras = extrasTitle == null ? null : new ExtrasPanel(server);
         pages.setOpaque(false);
-        pages.add(console, "0");
-        pages.add(whitelist, "1");
-        pages.add(settings, "2");
-        tabBar = new TabBar(this::onTab, "Console", "Whitelist", "Settings");
+        List<String> tabNames = new ArrayList<>();
+        addPage(console, "Console", tabNames);
+        addPage(whitelist, "Whitelist", tabNames);
+        if (extras != null) {
+            addPage(extras, extrasTitle, tabNames);
+        }
+        addPage(settings, "Settings", tabNames);
+        tabBar = new TabBar(this::onTab, tabNames.toArray(new String[0]));
 
         JPanel body = new JPanel(new BorderLayout());
         body.setOpaque(false);
@@ -108,6 +120,11 @@ final class ServerPanel extends JPanel {
             public void onAutoRestart() {
                 SwingUtilities.invokeLater(ServerPanel.this::refreshStatus);
             }
+
+            @Override
+            public void onCrash(CrashAnalyzer.Analysis analysis) {
+                SwingUtilities.invokeLater(() -> showCrash(analysis));
+            }
         });
         refreshSubtitle();
         refresh();
@@ -117,18 +134,61 @@ final class ServerPanel extends JPanel {
         tabBar.select(0);
     }
 
+    /** Tells the user which plugin or mod crashed the server, in a window that stays until they close it. */
+    private void showCrash(CrashAnalyzer.Analysis analysis) {
+        if (crashDialog != null) {
+            crashDialog.dispose();
+        }
+        crashDialog = CrashDialog.show(this, server, analysis, new CrashDialog.Actions() {
+            @Override
+            public void find(String query) {
+                openExtras(query);
+            }
+
+            @Override
+            public void changed() {
+                if (extras != null) {
+                    extras.reload();
+                }
+            }
+        });
+    }
+
+    /** Switches to the Plugins or Mods tab and searches for {@code query} on the Find page. */
+    void openExtras(String query) {
+        if (extras != null) {
+            tabBar.select(pageList.indexOf(extras));
+            extras.showBrowse(query);
+        }
+    }
+
     /** Stops this page's timers. */
     void dispose() {
         clock.stop();
         console.dispose();
+        if (crashDialog != null) {
+            crashDialog.dispose();
+        }
+        if (extras != null) {
+            extras.dispose();
+        }
+    }
+
+    private void addPage(JPanel page, String name, List<String> names) {
+        pages.add(page, Integer.toString(names.size()));
+        pageList.add(page);
+        names.add(name);
     }
 
     private void onTab(int index) {
         pageLayout.show(pages, Integer.toString(index));
-        if (index == 1) {
+        JPanel page = pageList.get(index);
+        if (page == whitelist) {
             whitelist.reload();
-        } else if (index == 2) {
+        } else if (page == settings) {
             settings.reload();
+        } else if (page == extras) {
+            extras.reload();
         }
     }
 

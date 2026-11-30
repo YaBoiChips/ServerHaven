@@ -36,6 +36,9 @@ public final class ServerInstance {
         default void onPlayers(List<String> players) {}
         default void onIcon() {}
         default void onAutoRestart() {}
+
+        /** The server stopped by itself, and a plugin or mod is to blame. Called from a background thread. */
+        default void onCrash(CrashAnalyzer.Analysis analysis) {}
     }
 
     /** How long a graceful stop gets before the process is killed. */
@@ -68,6 +71,8 @@ public final class ServerInstance {
     private BufferedWriter stdin;
     private volatile Instant startedAt;
     private volatile boolean restartPending;
+    /** Jobs waiting for the process to exit; guarded by this. */
+    private final List<Runnable> afterExit = new ArrayList<>();
     /** The port this server was started on; 0 while it isn't running. */
     private volatile int activePort;
     /** The resource pack being served for this run, if any. */
@@ -81,6 +86,8 @@ public final class ServerInstance {
     volatile Duration stableAfter = STABLE_AFTER;
     /** Whether this run was asked to stop, by Server Haven or from the console. */
     private volatile boolean stopRequested;
+    /** What the last crash was blamed on, until the server is started again. */
+    private volatile CrashAnalyzer.Analysis lastCrash;
     /** Whether Server Haven started this run itself, after a crash or on a timer, rather than the user. */
     private boolean startedAutomatically;
     private boolean restartAutomatically;
@@ -265,6 +272,7 @@ public final class ServerInstance {
         restartPending = false;
         restartAutomatically = false;
         stopRequested = false;
+        lastCrash = null;
         startedAutomatically = automatically;
         runningSince = null;
         boolean hadGivenUp = autoRestartGaveUp;
@@ -343,6 +351,30 @@ public final class ServerInstance {
         }
     }
 
+    /** What the last crash was blamed on, or null if the last run didn't crash, or the crash wasn't a plugin's or mod's fault. */
+    public CrashAnalyzer.Analysis lastCrash() {
+        return lastCrash;
+    }
+
+    /** Sends the console command that reloads the server (see {@link ServerType#reloadCommand}). */
+    public boolean reload() {
+        return sendCommand(profile.type().reloadCommand());
+    }
+
+    /**
+     * Runs {@code task} once the server process has exited, before the server is started again if it is being
+     * restarted; or right away if it isn't running. Files the server had open can be changed in the task.
+     */
+    public void afterExit(Runnable task) {
+        synchronized (this) {
+            if (process != null) {
+                afterExit.add(task);
+                return;
+            }
+        }
+        task.run();
+    }
+
     /** Sends a console command, as if typed into the server's terminal. */
     public synchronized boolean sendCommand(String command) {
         if (stdin == null) {
@@ -397,10 +429,13 @@ public final class ServerInstance {
         boolean asked;
         boolean ourRestart;
         boolean steady;
+        List<Runnable> exitJobs;
         synchronized (this) {
             if (process != p) {
                 return;
             }
+            exitJobs = new ArrayList<>(afterExit);
+            afterExit.clear();
             process = null;
             stdin = null;
             activePort = 0;
@@ -423,7 +458,34 @@ public final class ServerInstance {
             }
         }
         note("Server process exited (code " + exitCode + ").");
+        for (Runnable job : exitJobs) {
+            try {
+                job.run();
+            } catch (RuntimeException e) {
+                note("A job waiting for the server to stop failed: " + e.getMessage());
+            }
+        }
         firePlayers();
+        if (!asked && exitCode != 0 && profile.type().extrasFolder() != null) {
+            List<String> logCopy = new ArrayList<>();
+            withLog(logCopy::addAll);
+            Instant ranSince = startedAt;
+            Thread analysis = new Thread(() -> {
+                try {
+                    CrashAnalyzer.Analysis found = CrashAnalyzer.analyze(profile, logCopy, ranSince);
+                    if (found != null) {
+                        if (java.util.Objects.equals(startedAt, ranSince)) {
+                            lastCrash = found;
+                        }
+                        for (Listener l : listeners) {
+                            l.onCrash(found);
+                        }
+                    }
+                } catch (RuntimeException ignored) { }
+            }, "crash-analysis-" + profile.name());
+            analysis.setDaemon(true);
+            analysis.start();
+        }
         setState(State.STOPPED);
 
         if (restart) {

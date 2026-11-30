@@ -92,6 +92,27 @@ public enum ServerType {
         return extrasFolder;
     }
 
+    /** "Plugins" or "Mods", the name of the tab that lists them, or null for vanilla. */
+    public String extrasTitle() {
+        return extrasFolder == null ? null : Character.toUpperCase(extrasFolder.charAt(0)) + extrasFolder.substring(1);
+    }
+
+    /**
+     * Whether this server software can load and unload plugins while it runs (Spigot and Paper, with /reload). Mod
+     * loaders only read their mods when they start.
+     */
+    public boolean reloadsPlugins() {
+        return this == SPIGOT || this == PAPER;
+    }
+
+    /**
+     * The console command that reloads the server: plugins and their settings on Spigot and Paper (which ask for
+     * "confirm"), data packs and functions everywhere else.
+     */
+    public String reloadCommand() {
+        return reloadsPlugins() ? "reload confirm" : "reload";
+    }
+
     /** How long the first run may take. */
     public long firstRunTimeoutMs() {
         return this == VANILLA ? 180_000 : 420_000;

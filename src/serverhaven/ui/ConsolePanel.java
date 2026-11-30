@@ -217,11 +217,16 @@ final class ConsolePanel extends JPanel {
         ThemedButton save = quickButton("Save world", "save-all");
         ThemedButton day = quickButton("Set daytime", "time set day");
         ThemedButton weather = quickButton("Clear weather", "weather clear");
+        ThemedButton reload = quickButton("Reload server", server.profile().type().reloadCommand());
+        reload.setToolTipText(server.profile().type().reloadsPlugins()
+                ? "Reloads the plugins and their settings (/reload confirm). A plugin that misbehaves after a reload needs a restart."
+                : "Reloads data packs and functions (/reload).");
         JPanel quick = new JPanel(new GridLayout(0, 1, 0, 6));
         quick.setOpaque(false);
         quick.add(save);
         quick.add(day);
         quick.add(weather);
+        quick.add(reload);
 
         JPanel side = new JPanel(new BorderLayout(0, 8));
         side.setOpaque(false);

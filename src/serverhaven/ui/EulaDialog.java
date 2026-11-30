@@ -25,14 +25,20 @@ public final class EulaDialog {
 
     /** Shows the dialog and blocks until it is answered. */
     public static boolean ask(Component parent) {
+        return ask(parent, null);
+    }
+
+    /** Shows the dialog for the server called {@code serverName} (so it is clear which of several it is about). */
+    public static boolean ask(Component parent, String serverName) {
         Window owner = parent == null ? null : SwingUtilities.getWindowAncestor(parent);
         JDialog dialog = new JDialog(owner, "Minecraft EULA", Dialog.ModalityType.APPLICATION_MODAL);
         boolean[] accepted = {false};
 
+        String whose = serverName == null ? "this server's eula.txt" : "the eula.txt of <b>" + escape(serverName) + "</b>";
         JLabel title = Theme.heading("Accept the Minecraft EULA", 17);
         JLabel body = new JLabel("<html><body style='width: 380px'>Mojang requires everyone who runs a Minecraft server "
                 + "to agree to the Minecraft End User License Agreement. The server won't start until you do.<br><br>"
-                + "Accepting writes <b>eula=true</b> into this server's eula.txt.</body></html>");
+                + "Accepting writes <b>eula=true</b> into " + whose + ".</body></html>");
         body.setForeground(Theme.TEXT);
 
         ThemedButton read = new ThemedButton("Read the EULA  (" + Eula.URL.replace("https://", "") + ")", ThemedButton.Kind.DEFAULT);
@@ -87,6 +93,10 @@ public final class EulaDialog {
         dialog.setLocationRelativeTo(owner);
         dialog.setVisible(true);
         return accepted[0];
+    }
+
+    private static String escape(String s) {
+        return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
     }
 
     private static void openInBrowser(String url, Component parent) {

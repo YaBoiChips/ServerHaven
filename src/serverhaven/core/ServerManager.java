@@ -15,6 +15,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.stream.Stream;
 
@@ -29,6 +30,8 @@ public final class ServerManager {
 
     private final List<ServerInstance> servers = new CopyOnWriteArrayList<>();
     private final List<Runnable> changeListeners = new CopyOnWriteArrayList<>();
+    /** Servers still being set up, by lower-case name, with the port each one is going to use. */
+    private final Map<String, Integer> planned = new ConcurrentHashMap<>();
     private Path rootDir;
 
     public ServerManager() {
@@ -44,9 +47,26 @@ public final class ServerManager {
         return List.copyOf(servers);
     }
 
+    /**
+     * Sets a name and port aside for a server that is about to be set up, so that a second setup started while the
+     * first is still running can't take the same folder or port.
+     */
+    public void plan(String serverName, int port) {
+        planned.put(key(serverName), port);
+    }
+
+    /** Releases what {@link #plan} set aside, once the server exists or the setup is over. */
+    public void unplan(String serverName) {
+        planned.remove(key(serverName));
+    }
+
+    private static String key(String serverName) {
+        return serverName.strip().toLowerCase(Locale.ROOT);
+    }
+
     /** The lowest port from 25565 up that none of the servers is set to use, for a new server to start with. */
     public int suggestPort() {
-        Set<Integer> used = new java.util.HashSet<>();
+        Set<Integer> used = new java.util.HashSet<>(planned.values());
         for (ServerInstance s : servers) {
             used.add(s.configuredPort());
         }
@@ -223,7 +243,7 @@ public final class ServerManager {
         if (RESERVED_NAMES.contains(name.toLowerCase(Locale.ROOT))) {
             return "\"" + name + "\" is a reserved name on Windows. Pick another.";
         }
-        if (Files.exists(dirFor(name))) {
+        if (Files.exists(dirFor(name)) || planned.containsKey(key(name))) {
             return "There's already a server (or folder) called \"" + name + "\".";
         }
         return null;
