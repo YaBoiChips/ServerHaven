@@ -15,7 +15,9 @@ public class Main {
 
                 Runtime.getRuntime().addShutdownHook(new Thread(() -> manager.stopAll(20_000), "stop-servers"));
 
-                new MainFrame(manager).setVisible(true);
+                MainFrame frame = new MainFrame(manager);
+                frame.setVisible(true);
+                frame.startUpdateCheck();
             } catch (RuntimeException e) {
                 e.printStackTrace();
                 JOptionPane.showMessageDialog(null, "Server Haven couldn't start:\n" + e, "Startup error", JOptionPane.ERROR_MESSAGE);

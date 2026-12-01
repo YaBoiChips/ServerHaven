@@ -1,10 +1,14 @@
 package serverhaven.ui;
 
+import serverhaven.core.AppVersion;
 import serverhaven.core.ServerInstance;
 import serverhaven.core.ServerManager;
 import serverhaven.core.ServerSetup;
+import serverhaven.core.UpdateInstaller;
+import serverhaven.core.Updates;
 
 import javax.swing.BorderFactory;
+import javax.swing.BoxLayout;
 import javax.swing.DefaultListModel;
 import javax.swing.JFileChooser;
 import javax.swing.JFrame;
@@ -45,6 +49,15 @@ import java.util.Set;
  */
 public final class MainFrame extends JFrame {
     private static final String SETUP_CARD = "setup";
+    private static final String TITLE = "Server Haven  -  Minecraft Server Builder";
+
+    /** What ends the program. Tests replace it so a closed window doesn't end the test too. */
+    static volatile java.util.function.IntConsumer exiter = System::exit;
+
+    /** Something that has to happen after the servers are stopped and before the program ends. */
+    private interface AfterStop {
+        void run() throws IOException;
+    }
 
     private final ServerManager manager;
     /** Each entry is a {@link ServerInstance} or a {@link SetupJob}. */
@@ -86,6 +99,26 @@ public final class MainFrame extends JFrame {
             removeJob(job);
         }
     };
+    /** Holds the "a new version is available" note, when there is one. */
+    private final JPanel updateSlot = new JPanel();
+    private final UpdateFlow.Host updateHost = new UpdateFlow.Host() {
+        @Override
+        public void updateFound(Updates.Release release) {
+            showUpdateNote(release);
+        }
+
+        @Override
+        public void updateDismissed() {
+            updateSlot.removeAll();
+            updateSlot.revalidate();
+            updateSlot.repaint();
+        }
+
+        @Override
+        public void installUpdate(Updates.Release release, Path msi) {
+            MainFrame.this.installUpdate(release, msi);
+        }
+    };
     private final JLabel folderLabel = new JLabel();
     private final JLabel emptyHint = new JLabel("<html><div style='text-align:center'>No servers yet.<br>Create your first one.</div></html>", JLabel.CENTER);
     private final JPanel listCards = new JPanel(new CardLayout());
@@ -93,7 +126,7 @@ public final class MainFrame extends JFrame {
     private int lastIndex;
 
     public MainFrame(ServerManager manager) {
-        super("Server Haven  -  Minecraft Server Builder");
+        super(TITLE);
         this.manager = manager;
         setIconImages(Icons.logoImages());
         setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);
@@ -187,14 +220,63 @@ public final class MainFrame extends JFrame {
         bottom.add(folderLabel);
         bottom.add(folderButtons);
 
+        updateSlot.setOpaque(false);
+        updateSlot.setLayout(new BoxLayout(updateSlot, BoxLayout.Y_AXIS));
+        JLabel version = Theme.hint("Server Haven " + AppVersion.current());
+        ThemedButton checkUpdates = new ThemedButton("Check for updates", ThemedButton.Kind.DEFAULT);
+        checkUpdates.setToolTipText("Look on GitHub for a newer version of Server Haven");
+        checkUpdates.addActionListener(e -> UpdateFlow.checkNow(this, updateHost));
+        JPanel versionRow = new JPanel(new GridLayout(0, 1, 0, 6));
+        versionRow.setOpaque(false);
+        versionRow.add(version);
+        versionRow.add(checkUpdates);
+        JPanel footer = new JPanel(new BorderLayout(0, 12));
+        footer.setOpaque(false);
+        footer.add(updateSlot, BorderLayout.NORTH);
+        footer.add(bottom, BorderLayout.CENTER);
+        footer.add(versionRow, BorderLayout.SOUTH);
+
         JPanel sidebar = new JPanel(new BorderLayout(0, 10));
         sidebar.setBackground(Theme.SIDEBAR);
         sidebar.setBorder(BorderFactory.createEmptyBorder(20, 16, 16, 16));
         sidebar.setPreferredSize(new Dimension(260, 10));
         sidebar.add(top, BorderLayout.NORTH);
         sidebar.add(listCards, BorderLayout.CENTER);
-        sidebar.add(bottom, BorderLayout.SOUTH);
+        sidebar.add(footer, BorderLayout.SOUTH);
         return sidebar;
+    }
+
+    /** Looks for a newer version in the background, and says how the last update went if one was just installed. */
+    public void startUpdateCheck() {
+        UpdateFlow.reportLastUpdate(this);
+        UpdateFlow.checkQuietly(updateHost);
+    }
+
+    /** Puts a note in the sidebar that {@code release} can be installed, which opens the update window. */
+    private void showUpdateNote(Updates.Release release) {
+        JLabel text = new JLabel("<html><b>Version " + release.version() + " is available</b></html>");
+        text.setForeground(Theme.TEXT);
+        ThemedButton open = new ThemedButton("See what's new...", ThemedButton.Kind.PRIMARY);
+        open.addActionListener(e -> UpdateFlow.offer(this, updateHost, release));
+        JPanel note = new JPanel(new GridLayout(0, 1, 0, 8));
+        note.setBackground(Theme.CARD);
+        note.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(Theme.ACCENT_DARK),
+                BorderFactory.createEmptyBorder(10, 12, 10, 12)));
+        note.add(text);
+        note.add(open);
+        note.setAlignmentX(Component.LEFT_ALIGNMENT);
+        updateSlot.removeAll();
+        updateSlot.add(note);
+        updateSlot.revalidate();
+        updateSlot.repaint();
+    }
+
+    /** The update is downloaded: asks, stops the servers, starts the installer and ends the program. */
+    private void installUpdate(Updates.Release release, Path msi) {
+        shutDown("Update Server Haven", "Server Haven " + release.version() + " is ready to install. Updating will:",
+                true, List.of("close Server Haven and install the new version (Windows asks for permission first)",
+                        "open Server Haven again when it is done"),
+                "Update now?", "Update now", () -> UpdateInstaller.launch(msi, release.version()));
     }
 
     private static String entryName(Object entry) {
@@ -343,14 +425,25 @@ public final class MainFrame extends JFrame {
     }
 
     private void confirmExit() {
+        shutDown("Close Server Haven", "Closing Server Haven will:", false, List.of(), "Close anyway?", null, () -> { });
+    }
+
+    /**
+     * Ends the program: asks first when something would be lost (or always, when {@code alwaysAsk}), cancels the setups in
+     * progress, stops the servers and saves their worlds, then runs {@code afterStop} and exits. If {@code afterStop} fails the
+     * window comes back, so the user is never left with a program that neither closed nor works. {@code yesLabel} names the
+     * button that goes ahead (null keeps the plain OK).
+     */
+    private void shutDown(String title, String lead, boolean alwaysAsk, List<String> closing, String question, String yesLabel,
+                          AfterStop afterStop) {
         List<SetupJob> building = jobs.stream().filter(SetupJob::isActive).toList();
         boolean running = manager.anyActive();
-        if (building.isEmpty() && !running) {
-            System.exit(0);
+        if (building.isEmpty() && !running && !alwaysAsk) {
+            exiter.accept(0);
             return;
         }
 
-        StringBuilder message = new StringBuilder("Closing Server Haven will:\n");
+        StringBuilder message = new StringBuilder(lead).append('\n');
         if (building.size() == 1) {
             message.append("\n  - cancel the server that's being set up and delete its files");
         } else if (!building.isEmpty()) {
@@ -359,10 +452,20 @@ public final class MainFrame extends JFrame {
         if (running) {
             message.append("\n  - stop your running servers (saving their worlds)");
         }
-        message.append("\n\nClose anyway?");
-        int answer = JOptionPane.showConfirmDialog(this, message.toString(), "Close Server Haven",
-                JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE);
-        if (answer != JOptionPane.OK_OPTION) {
+        for (String line : closing) {
+            message.append("\n  - ").append(line);
+        }
+        message.append("\n\n").append(question);
+        boolean go;
+        if (yesLabel == null) {
+            go = JOptionPane.showConfirmDialog(this, message.toString(), title, JOptionPane.OK_CANCEL_OPTION,
+                    alwaysAsk ? JOptionPane.QUESTION_MESSAGE : JOptionPane.WARNING_MESSAGE) == JOptionPane.OK_OPTION;
+        } else {
+            Object[] options = {yesLabel, "Cancel"};
+            go = JOptionPane.showOptionDialog(this, message.toString(), title, JOptionPane.DEFAULT_OPTION,
+                    alwaysAsk ? JOptionPane.QUESTION_MESSAGE : JOptionPane.WARNING_MESSAGE, null, options, options[0]) == 0;
+        }
+        if (!go) {
             return;
         }
 
@@ -379,7 +482,18 @@ public final class MainFrame extends JFrame {
                 Thread.currentThread().interrupt();
             }
             manager.stopAll(60_000);
-            System.exit(0);
+            try {
+                afterStop.run();
+            } catch (IOException e) {
+                SwingUtilities.invokeLater(() -> {
+                    setEnabled(true);
+                    setTitle(TITLE);
+                    JOptionPane.showMessageDialog(this, "Server Haven couldn't go on:\n" + e.getMessage()
+                            + "\n\nIt stays open. Any servers that were running have been stopped.", title, JOptionPane.ERROR_MESSAGE);
+                });
+                return;
+            }
+            exiter.accept(0);
         }, "shutdown");
         shutdown.start();
     }

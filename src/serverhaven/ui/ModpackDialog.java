@@ -1,7 +1,5 @@
 package serverhaven.ui;
 
-import serverhaven.core.ApiKeys;
-import serverhaven.core.CurseForge;
 import serverhaven.core.ModFolder;
 import serverhaven.core.ModInstaller;
 import serverhaven.core.Modpack;
@@ -15,7 +13,6 @@ import javax.swing.JFileChooser;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
-import javax.swing.JTextField;
 import javax.swing.filechooser.FileNameExtensionFilter;
 import java.awt.Component;
 import java.awt.FlowLayout;
@@ -43,28 +40,18 @@ final class ModpackDialog {
         }
         ServerProfile profile = server.profile();
 
-        BusyDialog.Outcome<Modpack.Pack> read;
-        while (true) {
-            read = BusyDialog.run(owner, "Import modpack", "Reading the modpack...", true, progress -> {
-                Modpack.Pack pack = Modpack.read(file);
-                if (!pack.resolved()) {
-                    progress.update("Asking CurseForge about the pack's " + pack.files().size() + " mods...", -1);
-                    pack = Modpack.resolve(pack);
-                }
-                return pack;
-            });
-            if (read.cancelled()) {
-                return;
+        // A CurseForge pack lists its mods by number, so CurseForge has to be asked what they are. Server Haven carries its
+        // own API key for that, so the user is never asked for one.
+        BusyDialog.Outcome<Modpack.Pack> read = BusyDialog.run(owner, "Import modpack", "Reading the modpack...", true, progress -> {
+            Modpack.Pack pack = Modpack.read(file);
+            if (!pack.resolved()) {
+                progress.update("Asking CurseForge about the pack's " + pack.files().size() + " mods...", -1);
+                pack = Modpack.resolve(pack);
             }
-            // Only a CurseForge pack needs a key, because it lists its mods by number. Ask for it right here.
-            if (!read.ok() && (read.failure() instanceof CurseForge.MissingKeyException || read.failure() instanceof CurseForge.KeyRejectedException)) {
-                if (askForKey(owner, read.failure().getMessage())) {
-                    continue;
-                }
-                done.finished("The modpack needs a CurseForge API key.", true);
-                return;
-            }
-            break;
+            return pack;
+        });
+        if (read.cancelled()) {
+            return;
         }
         if (!read.ok()) {
             JOptionPane.showMessageDialog(owner, read.failure().getMessage(), "Can't read the modpack", JOptionPane.WARNING_MESSAGE);
@@ -190,54 +177,6 @@ final class ModpackDialog {
                 + " client-only left out" + (r.manual().isEmpty() ? "" : ", " + r.manual().size() + " to download yourself")
                 + (r.failed().isEmpty() ? "." : ", " + r.failed().size() + " failed.");
         done.finished(summary, problems);
-    }
-
-    /**
-     * Asks for a CurseForge API key and remembers it. Returns true when a key was saved and the pack should be read
-     * again, false when the user gave up.
-     */
-    private static boolean askForKey(Component owner, String problem) {
-        JTextField field = new JTextField(36);
-        field.setName("curseforge-key");
-        ThemedButton open = new ThemedButton("Open console.curseforge.com", ThemedButton.Kind.DEFAULT);
-        open.addActionListener(e -> Links.open(owner, "https://console.curseforge.com/"));
-        JPanel openRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
-        openRow.add(open);
-        openRow.setAlignmentX(Component.LEFT_ALIGNMENT);
-        JPanel fieldRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
-        fieldRow.add(field);
-        fieldRow.setAlignmentX(Component.LEFT_ALIGNMENT);
-        String message = problem;
-        while (true) {
-            JPanel box = new JPanel();
-            box.setLayout(new BoxLayout(box, BoxLayout.Y_AXIS));
-            box.add(line("<b>This pack comes from CurseForge.</b>"));
-            box.add(line(escape(message)));
-            box.add(Box.createVerticalStrut(6));
-            box.add(line("A CurseForge pack lists its mods by number, and CurseForge only tells apps that have a free API key what they are. "
-                    + "Sign in at <b>console.curseforge.com</b>, open <b>API keys</b>, and paste the key here. Server Haven keeps it on this PC, "
-                    + "never in a server's folder, and uses it only for CurseForge packs. (Finding mods to install doesn't need it.)"));
-            box.add(Box.createVerticalStrut(8));
-            box.add(fieldRow);
-            box.add(Box.createVerticalStrut(6));
-            box.add(openRow);
-            Object[] options = {"Save key and import", "Cancel"};
-            int answer = JOptionPane.showOptionDialog(owner, box, "CurseForge API key", JOptionPane.DEFAULT_OPTION,
-                    JOptionPane.QUESTION_MESSAGE, null, options, options[0]);
-            if (answer != 0) {
-                return false;
-            }
-            try {
-                ApiKeys.saveCurseForge(field.getText());
-            } catch (IOException e) {
-                message = e.getMessage();
-                continue;
-            }
-            if (ApiKeys.hasCurseForge()) {
-                return true;
-            }
-            message = "Paste the key first.";
-        }
     }
 
     private static Path choose(Component owner) {

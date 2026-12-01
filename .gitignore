@@ -28,3 +28,6 @@ bin/
 
 ### Mac OS ###
 .DS_Store
+
+### Server Haven: the CurseForge API key that is packed into the program, kept out of git ###
+src/serverhaven/core/curseforge.key

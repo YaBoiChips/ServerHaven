@@ -9,16 +9,17 @@ import java.util.stream.Collectors;
 /**
  * The part of CurseForge (api.curseforge.com) that importing a CurseForge modpack needs: a pack lists its mods by
  * number, and only CurseForge can say what those numbers are and where to download them. CurseForge answers only apps
- * that have an API key (see {@link ApiKeys}), so this is used for CurseForge packs and for nothing else. Finding mods
- * to install uses {@link Modrinth}, which needs no key.
+ * that have an API key, which Server Haven carries for all its users (see {@link ApiKeys}), so this is used for
+ * CurseForge packs and for nothing else. Finding mods to install uses {@link Modrinth}, which needs no key.
  */
 public final class CurseForge {
-    /** There is no API key yet. */
+    /** This build of Server Haven has no API key. */
     public static final class MissingKeyException extends IOException {
         private static final long serialVersionUID = 1L;
 
         public MissingKeyException() {
-            super("CurseForge only answers apps that have an API key, and this one has none yet.");
+            super("This copy of Server Haven was built without a CurseForge key, so it can't read CurseForge modpacks. "
+                    + "Modpacks from Modrinth (.mrpack) still work.");
         }
     }
 
@@ -27,7 +28,8 @@ public final class CurseForge {
         private static final long serialVersionUID = 1L;
 
         public KeyRejectedException() {
-            super("CurseForge didn't accept the API key. Check that it is copied in full, or make a new one at console.curseforge.com.");
+            super("CurseForge didn't accept the key this copy of Server Haven uses. It may have been withdrawn, so look for a newer "
+                    + "version of Server Haven. Modpacks from Modrinth (.mrpack) still work.");
         }
     }
 
