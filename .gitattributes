@@ -1,0 +1,4 @@
+# Files that run on Linux must keep Unix line endings, even when they are edited or checked out on Windows
+# (a script with CRLF line endings fails on Linux with "bad interpreter").
+*.sh text eol=lf
+*.yml text eol=lf
