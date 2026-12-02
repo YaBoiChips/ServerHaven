@@ -19,6 +19,8 @@ import java.util.TreeMap;
  */
 public final class InstalledIndex {
     public static final String FILE = "serverhaven-installed.properties";
+    /** The same kind of list for the data packs of the server's world, which live in another folder. */
+    public static final String DATA_PACK_FILE = "serverhaven-datapacks.properties";
 
     public record Item(String source, String projectId, String fileId, String title) {
         String encode() {
@@ -44,7 +46,16 @@ public final class InstalledIndex {
 
     /** Reads the index of the server in {@code serverDir}; a missing or unreadable file is an empty index. */
     public static InstalledIndex load(Path serverDir) {
-        InstalledIndex index = new InstalledIndex(serverDir.resolve(FILE));
+        return read(serverDir.resolve(FILE));
+    }
+
+    /** Reads the list of data packs Server Haven installed into the server in {@code serverDir}. */
+    public static InstalledIndex loadDataPacks(Path serverDir) {
+        return read(serverDir.resolve(DATA_PACK_FILE));
+    }
+
+    private static InstalledIndex read(Path file) {
+        InstalledIndex index = new InstalledIndex(file);
         if (Files.isRegularFile(index.file)) {
             Properties p = new Properties();
             try (Reader r = Files.newBufferedReader(index.file, StandardCharsets.UTF_8)) {
@@ -63,6 +74,11 @@ public final class InstalledIndex {
     private static String key(String jarName) {
         String n = jarName.endsWith(ModFolder.DISABLED) ? jarName.substring(0, jarName.length() - ModFolder.DISABLED.length()) : jarName;
         return n.toLowerCase(Locale.ROOT);
+    }
+
+    /** Every jar (lower case) and item in the index. */
+    public synchronized Map<String, Item> all() {
+        return new TreeMap<>(items);
     }
 
     public synchronized Item get(String jarName) {
@@ -90,9 +106,10 @@ public final class InstalledIndex {
     public synchronized void save() throws IOException {
         Properties p = new Properties();
         items.forEach((k, v) -> p.setProperty(k, v.encode()));
-        Path part = file.resolveSibling(FILE + ".part");
+        Files.createDirectories(file.toAbsolutePath().getParent());
+        Path part = file.resolveSibling(file.getFileName() + ".part");
         try (Writer w = Files.newBufferedWriter(part, StandardCharsets.UTF_8)) {
-            p.store(w, "Jars installed by Server Haven");
+            p.store(w, "Files installed by Server Haven");
         }
         Files.move(part, file, StandardCopyOption.REPLACE_EXISTING);
     }

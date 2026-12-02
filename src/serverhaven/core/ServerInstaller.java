@@ -34,15 +34,25 @@ public final class ServerInstaller {
     /** Installs the server in the profile's folder. */
     public static String install(ServerSources.Kind kind, ServerProfile profile, Path installer, Consumer<String> output)
             throws IOException, InterruptedException {
+        return install(kind, profile, installer, output, "");
+    }
+
+    /**
+     * Installs the server in the profile's folder. {@code loaderVersion} is the Forge or NeoForge version being installed
+     * (like "52.0.31"): a folder that has had an older one installed holds the launch files of both, and this says which
+     * to use. Blank when there is only one.
+     */
+    public static String install(ServerSources.Kind kind, ServerProfile profile, Path installer, Consumer<String> output,
+                                 String loaderVersion) throws IOException, InterruptedException {
         return switch (kind) {
             case JAR -> ServerProfile.DEFAULT_LAUNCH;
-            case FORGE_INSTALLER -> installLoader("Forge", profile, installer, output);
-            case NEOFORGE_INSTALLER -> installLoader("NeoForge", profile, installer, output);
+            case FORGE_INSTALLER -> installLoader("Forge", profile, installer, output, loaderVersion);
+            case NEOFORGE_INSTALLER -> installLoader("NeoForge", profile, installer, output, loaderVersion);
             case BUILD_TOOLS -> buildSpigot(profile, installer, output);
         };
     }
 
-    private static String installLoader(String name, ServerProfile profile, Path installer, Consumer<String> output)
+    private static String installLoader(String name, ServerProfile profile, Path installer, Consumer<String> output, String hint)
             throws IOException, InterruptedException {
         Path dir = profile.dir();
         output.accept("Running the " + name + " installer. It downloads libraries, so this takes a few minutes.");
@@ -52,7 +62,7 @@ public final class ServerInstaller {
             throw new IOException("The " + name + " installer failed (exit code " + exit + "). The log shows why; "
                     + "a wrong Java version is the usual cause.");
         }
-        String launch = detectLoaderLaunch(dir, name);
+        String launch = detectLoaderLaunch(dir, name, hint);
         Files.deleteIfExists(installer);
         Files.deleteIfExists(dir.resolve(INSTALLER_NAME + ".log"));
         return launch;
@@ -60,15 +70,20 @@ public final class ServerInstaller {
 
     /** Finds how an installed Forge or NeoForge starts. */
     static String detectLoaderLaunch(Path dir, String name) throws IOException {
+        return detectLoaderLaunch(dir, name, "");
+    }
+
+    /** As above; when the folder holds more than one install, {@code hint} (a loader version) picks the one to start. */
+    static String detectLoaderLaunch(Path dir, String name, String hint) throws IOException {
         boolean windows = System.getProperty("os.name", "").toLowerCase().contains("win");
         String preferred = windows ? "win_args.txt" : "unix_args.txt";
         String other = windows ? "unix_args.txt" : "win_args.txt";
 
         Path libraries = dir.resolve("libraries");
         if (Files.isDirectory(libraries)) {
-            Optional<Path> argFile = findArgumentFile(libraries, preferred);
+            Optional<Path> argFile = findArgumentFile(libraries, preferred, hint);
             if (argFile.isEmpty()) {
-                argFile = findArgumentFile(libraries, other);
+                argFile = findArgumentFile(libraries, other, hint);
             }
             if (argFile.isPresent()) {
                 String relative = dir.relativize(argFile.get()).toString().replace('\\', '/');
@@ -81,7 +96,8 @@ public final class ServerInstaller {
             List<String> jars = new ArrayList<>(files
                     .map(p -> p.getFileName().toString())
                     .filter(n -> n.startsWith("forge-") && n.endsWith(".jar") && !n.contains("installer"))
-                    .sorted(Comparator.comparing((String n) -> n.contains("universal") || n.contains("shim")).thenComparing(n -> n))
+                    .sorted(Comparator.comparing((String n) -> !hint.isBlank() && !n.contains(hint))
+                            .thenComparing((String n) -> n.contains("universal") || n.contains("shim")).thenComparing(n -> n))
                     .toList());
             if (!jars.isEmpty()) {
                 return "-jar " + jars.get(0);
@@ -90,13 +106,23 @@ public final class ServerInstaller {
         throw new IOException("The " + name + " installer finished, but Server Haven couldn't find how to start what it installed.");
     }
 
-    private static Optional<Path> findArgumentFile(Path libraries, String fileName) throws IOException {
+    private static Optional<Path> findArgumentFile(Path libraries, String fileName, String hint) throws IOException {
         try (Stream<Path> files = Files.walk(libraries, 8)) {
             return files.filter(p -> p.getFileName().toString().equals(fileName))
-                    .sorted(Comparator.comparing((Path p) -> !isLoaderLibrary(libraries.relativize(p)))
+                    .sorted(Comparator.comparing((Path p) -> !matchesVersion(libraries.relativize(p), hint))
+                            .thenComparing((Path p) -> !isLoaderLibrary(libraries.relativize(p)))
                             .thenComparing(p -> p.toString().length()))
                     .findFirst();
         }
+    }
+
+    /** Whether a library path names {@code version} as a whole folder name or as the end of one ("1.21.1-52.0.31"). */
+    private static boolean matchesVersion(Path relative, String version) {
+        if (version == null || version.isBlank()) {
+            return false;
+        }
+        String path = "/" + relative.toString().replace('\\', '/');
+        return path.contains("/" + version + "/") || path.contains("-" + version + "/");
     }
 
     private static boolean isLoaderLibrary(Path relative) {

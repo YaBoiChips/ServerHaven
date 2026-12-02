@@ -48,17 +48,10 @@ public final class Hangar {
         Map<String, Object> root = Json.asObject(get(url.toString()));
         List<Project> projects = new ArrayList<>();
         for (Object o : Json.asArray(root.get("result"))) {
-            Map<String, Object> p = Json.asObject(o);
-            Map<String, Object> ns = Json.asObject(p.get("namespace"));
-            String owner = Json.asString(ns.get("owner"));
-            String slug = Json.asString(ns.get("slug"));
-            if (owner == null || slug == null) {
-                continue;
+            Project project = parseProject(Json.asObject(o));
+            if (project != null) {
+                projects.add(project);
             }
-            String name = Json.asString(p.get("name"));
-            String description = Json.asString(p.get("description"));
-            projects.add(new Project(owner, slug, name == null ? slug : name, description == null ? "" : description,
-                    Json.asLong(Json.asObject(p.get("stats")).get("downloads"), 0)));
         }
         Map<String, Object> paging = Json.asObject(root.get("pagination"));
         int next = offset + projects.size();
@@ -100,6 +93,34 @@ public final class Hangar {
         } finally {
             pool.shutdownNow();
         }
+    }
+
+    private static Project parseProject(Map<String, Object> p) {
+        Map<String, Object> ns = Json.asObject(p.get("namespace"));
+        String owner = Json.asString(ns.get("owner"));
+        String slug = Json.asString(ns.get("slug"));
+        if (owner == null || slug == null) {
+            return null;
+        }
+        String name = Json.asString(p.get("name"));
+        String description = Json.asString(p.get("description"));
+        return new Project(owner, slug, name == null ? slug : name, description == null ? "" : description,
+                Json.asLong(Json.asObject(p.get("stats")).get("downloads"), 0));
+    }
+
+    /** The plugin a file belongs to, found by the file's SHA-256 checksum, or null if Hangar doesn't have that file. */
+    public static Project projectByHash(String sha256) throws IOException {
+        Http.Response r = Http.get(base() + "/api/v1/versions/hash/" + enc(sha256), Map.of());
+        if (r.status() == 404) {
+            return null;
+        }
+        if (r.status() == 429) {
+            throw new IOException("Hangar asks to slow down. Try again in a minute.");
+        }
+        if (r.status() != 200) {
+            throw new IOException("Hangar answered HTTP " + r.status() + ".");
+        }
+        return parseProject(Json.asObject(Http.parse(r.body(), "Hangar")));
     }
 
     /** The newest release of a plugin that works with {@code mcVersion}, else the newest version of any channel; null if none. */

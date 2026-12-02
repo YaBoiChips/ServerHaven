@@ -81,6 +81,11 @@ public final class ServerManager {
         changeListeners.add(listener);
     }
 
+    /** Tells the listeners (the server list) that something about a server changed, such as its version. */
+    public void touch() {
+        fireChanged();
+    }
+
     public boolean anyActive() {
         return servers.stream().anyMatch(ServerInstance::isActive);
     }

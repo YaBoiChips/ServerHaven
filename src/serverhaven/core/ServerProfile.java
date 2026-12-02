@@ -102,6 +102,33 @@ public final class ServerProfile {
         return version;
     }
 
+    /** Moves the server to another Minecraft version (see {@link ServerUpgrade}). */
+    public void setVersion(String version) {
+        this.version = version;
+    }
+
+    /** The name of the world folder, from {@code level-name} in server.properties ("world" when there is none). */
+    public String levelName() {
+        try {
+            if (Files.isRegularFile(propertiesPath())) {
+                return ServerOptions.from(PropertiesFile.load(propertiesPath())).levelName();
+            }
+        } catch (IOException | RuntimeException ignored) { }
+        return ServerOptions.DEFAULT_LEVEL_NAME;
+    }
+
+    /** A copy of these settings that can be changed without touching this one (nothing is saved until {@link #save}). */
+    public ServerProfile copy() {
+        ServerProfile c = new ServerProfile(dir, version, ramMb, javaMajor, javaPath);
+        c.type = type;
+        c.build = build;
+        c.launch = launch;
+        c.resourcePack = resourcePack;
+        c.packAddress = packAddress;
+        c.autoRestart = autoRestart;
+        return c;
+    }
+
     public ServerType type() {
         return type;
     }

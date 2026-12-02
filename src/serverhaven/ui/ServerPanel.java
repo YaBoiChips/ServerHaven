@@ -1,6 +1,7 @@
 package serverhaven.ui;
 
 import serverhaven.core.CrashAnalyzer;
+import serverhaven.core.DataPacks;
 import serverhaven.core.Eula;
 import serverhaven.core.PortCheck;
 import serverhaven.core.PropertiesFile;
@@ -40,6 +41,7 @@ final class ServerPanel extends JPanel {
     private final ThemedButton restart = new ThemedButton("Restart", ThemedButton.Kind.DEFAULT);
     private final ThemedButton kill = new ThemedButton("Kill", ThemedButton.Kind.DANGER);
     private final ThemedButton delete = new ThemedButton("Delete", ThemedButton.Kind.DANGER);
+    private final ThemedButton update = new ThemedButton("Update...", ThemedButton.Kind.DEFAULT);
     private final ConsolePanel console;
     private final Runnable afterDelete;
     private final CardLayout pageLayout = new CardLayout();
@@ -49,6 +51,7 @@ final class ServerPanel extends JPanel {
     private final SettingsPanel settings;
     /** The Plugins or Mods tab, for a server type that has one. */
     private final ExtrasPanel extras;
+    private final DataPacksPanel dataPacks;
     private final List<JPanel> pageList = new ArrayList<>();
     private javax.swing.JDialog crashDialog;
     private final Timer clock = new Timer(1000, e -> refreshStatus());
@@ -71,6 +74,7 @@ final class ServerPanel extends JPanel {
         settings = new SettingsPanel(server, this::refreshSubtitle, () -> confirmPort(false));
         String extrasTitle = server.profile().type().extrasTitle();
         extras = extrasTitle == null ? null : new ExtrasPanel(server);
+        dataPacks = new DataPacksPanel(server);
         pages.setOpaque(false);
         List<String> tabNames = new ArrayList<>();
         addPage(console, "Console", tabNames);
@@ -78,6 +82,7 @@ final class ServerPanel extends JPanel {
         if (extras != null) {
             addPage(extras, extrasTitle, tabNames);
         }
+        addPage(dataPacks, "Data packs", tabNames);
         addPage(settings, "Settings", tabNames);
         tabBar = new TabBar(this::onTab, tabNames.toArray(new String[0]));
 
@@ -104,6 +109,7 @@ final class ServerPanel extends JPanel {
         });
         kill.addActionListener(e -> onKill());
         delete.addActionListener(e -> onDelete());
+        update.addActionListener(e -> onUpdate());
 
         server.attach(new ServerInstance.Listener() {
             @Override
@@ -172,6 +178,7 @@ final class ServerPanel extends JPanel {
         if (extras != null) {
             extras.dispose();
         }
+        dataPacks.dispose();
     }
 
     private void addPage(JPanel page, String name, List<String> names) {
@@ -189,6 +196,8 @@ final class ServerPanel extends JPanel {
             settings.reload();
         } else if (page == extras) {
             extras.reload();
+        } else if (page == dataPacks) {
+            dataPacks.reload();
         }
     }
 
@@ -211,6 +220,7 @@ final class ServerPanel extends JPanel {
         buttons.add(restart);
         buttons.add(kill);
         buttons.add(Box.createHorizontalStrut(10));
+        buttons.add(update);
         buttons.add(delete);
 
         JPanel header = new JPanel(new BorderLayout(16, 0));
@@ -237,6 +247,10 @@ final class ServerPanel extends JPanel {
         stop.setEnabled(s == State.STARTING || s == State.RUNNING);
         restart.setEnabled(s == State.RUNNING);
         kill.setEnabled(s != State.STOPPED);
+        update.setEnabled(s == State.STOPPED);
+        update.setToolTipText(s == State.STOPPED
+                ? "Move this server to a newer Minecraft version, and update its mods, plugins and data packs"
+                : "Stop the server before updating it");
         delete.setEnabled(s == State.STOPPED);
         delete.setToolTipText(s == State.STOPPED
                 ? "Delete this server and, if you like, keep a zip of its world"
@@ -322,6 +336,16 @@ final class ServerPanel extends JPanel {
         }
     }
 
+    private void onUpdate() {
+        if (UpdateServerDialog.run(this, server, manager)) {
+            refreshSubtitle();
+            if (extras != null) {
+                extras.reload();
+            }
+            dataPacks.reload();
+        }
+    }
+
     private void onDelete() {
         if (DeleteServerDialog.run(this, server, manager)) {
             afterDelete.run();
@@ -344,6 +368,9 @@ final class ServerPanel extends JPanel {
             open.addActionListener(e -> Folders.open(this, extrasDir, true));
             p.add(open);
         }
+        ThemedButton packs = folderButton("Open data packs", DataPacks.folderOf(server.profile()));
+        packs.addActionListener(e -> Folders.open(this, DataPacks.folderOf(server.profile()), true));
+        p.add(packs);
         return p;
     }
 

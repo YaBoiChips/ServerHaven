@@ -1,5 +1,7 @@
 package serverhaven.ui;
 
+import serverhaven.core.CurseForge;
+import serverhaven.core.DataPacks;
 import serverhaven.core.Hangar;
 import serverhaven.core.InstalledIndex;
 import serverhaven.core.ModFolder;
@@ -7,12 +9,14 @@ import serverhaven.core.ModIcon;
 import serverhaven.core.ModInstaller;
 import serverhaven.core.Modrinth;
 import serverhaven.core.ServerInstance;
+import serverhaven.core.ServerManager;
 import serverhaven.core.ServerProfile;
 import serverhaven.core.ServerType;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
+import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
@@ -33,9 +37,10 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * Finds and installs mods from Modrinth (Forge, Fabric and NeoForge servers) or plugins from Hangar (Paper and
- * Spigot servers). Neither needs an account or an API key. It lists only what has a version for the server's Minecraft version and loader, leaves out mods
- * for the game client only, and installs the file with whatever it requires.
+ * Finds and installs mods from Modrinth (Forge, Fabric and NeoForge servers), plugins from Hangar (Paper and
+ * Spigot servers), or, in data pack mode, data packs from Modrinth or CurseForge (any server). It lists only what has a
+ * version for the server's Minecraft version and loader, leaves out mods for the game client only, and installs the file
+ * with whatever it requires.
  */
 final class BrowsePanel extends JPanel {
     /** What the Plugins or Mods tab tells this panel about the server. */
@@ -62,8 +67,13 @@ final class BrowsePanel extends JPanel {
     private final ServerInstance server;
     private final ServerProfile profile;
     private final Host host;
+    private final boolean dataPacks;
     private final boolean hangar;
-    private final String source;
+    /** The site being searched: Hangar, Modrinth, or (for data packs only) CurseForge. */
+    private String source;
+    private final String noun;
+    private final JLabel heading;
+    private final JComboBox<String> siteBox = new JComboBox<>(new String[] {"Modrinth", "CurseForge"});
     private final JTextField queryField = new JTextField(18);
     private final JPanel rows = new JPanel();
     private final JLabel status = new ClippedLabel(" ");
@@ -81,13 +91,19 @@ final class BrowsePanel extends JPanel {
     private String query = "";
 
     BrowsePanel(ServerInstance server, Host host) {
+        this(server, host, false);
+    }
+
+    /** {@code dataPacks}: find data packs (on Modrinth or CurseForge) instead of the server's plugins or mods. */
+    BrowsePanel(ServerInstance server, Host host, boolean dataPacks) {
         super(new BorderLayout());
         this.server = server;
         this.profile = server.profile();
         this.host = host;
-        this.hangar = profile.type().reloadsPlugins();
+        this.dataPacks = dataPacks;
+        this.hangar = !dataPacks && profile.type().reloadsPlugins();
         this.source = hangar ? "Hangar" : "Modrinth";
-        String noun = hangar ? "plugins" : "mods";
+        this.noun = dataPacks ? "data packs" : hangar ? "plugins" : "mods";
         setOpaque(false);
         setBorder(BorderFactory.createEmptyBorder(14, 0, 0, 0));
 
@@ -95,9 +111,23 @@ final class BrowsePanel extends JPanel {
         back.addActionListener(e -> host.back());
         JPanel titleRow = new JPanel(new BorderLayout(10, 0));
         titleRow.setOpaque(false);
-        titleRow.add(Theme.heading("Find " + noun + " on " + source, 17), BorderLayout.WEST);
+        heading = Theme.heading("Find " + noun + " on " + source, 17);
+        titleRow.add(heading, BorderLayout.WEST);
         JPanel titleTools = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         titleTools.setOpaque(false);
+        if (dataPacks) {
+            siteBox.setToolTipText("Where to look for data packs");
+            siteBox.addActionListener(e -> {
+                String chosen = (String) siteBox.getSelectedItem();
+                if (chosen != null && !chosen.equals(source)) {
+                    source = chosen;
+                    heading.setText("Find " + noun + " on " + source);
+                    search(queryField.getText());
+                }
+            });
+            titleTools.add(new JLabel("Look on:"));
+            titleTools.add(siteBox);
+        }
         titleTools.add(back);
         titleRow.add(titleTools, BorderLayout.EAST);
 
@@ -168,7 +198,10 @@ final class BrowsePanel extends JPanel {
 
     private void updateHint() {
         ServerType t = profile.type();
-        if (hangar) {
+        if (dataPacks) {
+            hint.setText("Showing data packs for Minecraft " + profile.version() + ". A data pack works on every kind of server and is "
+                    + "put in the world \"" + profile.levelName() + "\".");
+        } else if (hangar) {
             hint.setText("Showing plugins for Minecraft " + profile.version() + ". Hangar plugins are made for Paper"
                     + (t == ServerType.SPIGOT ? "; many also run on Spigot, but not all do." : "."));
         } else {
@@ -228,6 +261,27 @@ final class BrowsePanel extends JPanel {
 
     private Found fetch(String q, int index) throws IOException {
         List<Item> out = new ArrayList<>();
+        if (dataPacks && source.equals("CurseForge")) {
+            CurseForge.DataPackPage page = CurseForge.searchDataPacks(q, profile.version(), index, PAGE);
+            for (CurseForge.DataPackCandidate c : page.items()) {
+                CurseForge.File f = c.file();
+                String tag = f.url() == null ? "Its author doesn't allow downloads" : f.release() ? "" : f.releaseType() == 2 ? "Beta" : "Alpha";
+                out.add(new Item(c.pack().name(), c.pack().author(), c.pack().summary(), c.pack().downloads(), c.pack().page(), "curseforge",
+                        Long.toString(c.pack().id()), Long.toString(f.id()), f.url() != null, tag, c, c.pack().logoUrl()));
+            }
+            return new Found(out, page.next(), page.more(), 0);
+        }
+        if (dataPacks) {
+            Modrinth.Page page = Modrinth.searchDataPacks(q, profile.version(), index, PAGE);
+            for (Modrinth.Candidate c : page.items()) {
+                Modrinth.Version v = c.version();
+                String tag = v.release() || v.type().isEmpty() ? ""
+                        : v.type().substring(0, 1).toUpperCase(Locale.ROOT) + v.type().substring(1).toLowerCase(Locale.ROOT);
+                out.add(new Item(c.project().title(), c.project().author(), c.project().description(), c.project().downloads(),
+                        c.project().page(), "modrinth", c.project().id(), v.id(), true, tag, c, c.project().iconUrl()));
+            }
+            return new Found(out, page.next(), page.more(), 0);
+        }
         if (hangar) {
             Hangar.Page page = Hangar.search(q, profile.version(), index, PAGE);
             for (Hangar.Candidate c : page.items()) {
@@ -256,11 +310,17 @@ final class BrowsePanel extends JPanel {
 
     private void renderRows() {
         rows.removeAll();
-        InstalledIndex index = InstalledIndex.load(profile.dir());
+        InstalledIndex index = dataPacks ? InstalledIndex.loadDataPacks(profile.dir()) : InstalledIndex.load(profile.dir());
         Set<String> present = new HashSet<>();
         try {
-            for (ModFolder.Entry e : ModFolder.scan(ModFolder.folderOf(profile))) {
-                present.add(e.jarName().toLowerCase(Locale.ROOT));
+            if (dataPacks) {
+                for (DataPacks.Entry e : DataPacks.scan(DataPacks.folderOf(profile))) {
+                    present.add(e.packName().toLowerCase(Locale.ROOT));
+                }
+            } else {
+                for (ModFolder.Entry e : ModFolder.scan(ModFolder.folderOf(profile))) {
+                    present.add(e.jarName().toLowerCase(Locale.ROOT));
+                }
             }
         } catch (IOException ignored) { }
         for (Item item : items) {
@@ -312,9 +372,15 @@ final class BrowsePanel extends JPanel {
             IOException failure = null;
             try {
                 InstalledIndex index = InstalledIndex.load(profile.dir());
-                plan = hangar
-                        ? ModInstaller.planHangar((Hangar.Candidate) item.candidate(), ModFolder.scan(ModFolder.folderOf(profile)))
-                        : ModInstaller.planModrinth((Modrinth.Candidate) item.candidate(), profile, index);
+                if (dataPacks) {
+                    plan = item.candidate() instanceof CurseForge.DataPackCandidate c
+                            ? ModInstaller.planCurseForgeDataPack(c)
+                            : ModInstaller.planModrinthDataPack((Modrinth.Candidate) item.candidate(), profile);
+                } else {
+                    plan = hangar
+                            ? ModInstaller.planHangar((Hangar.Candidate) item.candidate(), ModFolder.scan(ModFolder.folderOf(profile)))
+                            : ModInstaller.planModrinth((Modrinth.Candidate) item.candidate(), profile, index);
+                }
             } catch (IOException e) {
                 failure = e;
             }
@@ -358,8 +424,9 @@ final class BrowsePanel extends JPanel {
             ModInstaller.Outcome outcome = null;
             IOException failure = null;
             try {
-                outcome = ModInstaller.install(plan.downloads(), profile,
-                        (text, fraction) -> SwingUtilities.invokeLater(() -> say(text, false)));
+                ServerManager.Progress progress = (text, fraction) -> SwingUtilities.invokeLater(() -> say(text, false));
+                outcome = dataPacks ? ModInstaller.installDataPacks(plan.downloads(), profile, progress)
+                        : ModInstaller.install(plan.downloads(), profile, progress);
             } catch (InterruptedIOException e) {
                 failure = new IOException("Cancelled.");
             } catch (IOException e) {
@@ -503,7 +570,8 @@ final class BrowsePanel extends JPanel {
                 boolean allowed = !busy && host.canInstall(update);
                 button.setEnabled(allowed);
                 button.setToolTipText(busy ? "Wait for the other install to finish" : allowed
-                        ? (update ? "Replace the installed version with the newest one" : "Download it and put it in the " + profile.type().extrasFolder() + " folder")
+                        ? (update ? "Replace the installed version with the newest one"
+                        : "Download it and put it in the " + (dataPacks ? "datapacks" : profile.type().extrasFolder()) + " folder")
                         : host.blockedReason());
                 button.addActionListener(e -> install(item, update));
             }

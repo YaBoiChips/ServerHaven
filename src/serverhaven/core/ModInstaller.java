@@ -16,9 +16,10 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Installs mods from Modrinth and plugins from Hangar: works out what has to be downloaded (the file and the mods it
- * requires), downloads each from an official site, checks its checksum, and puts it in the server's plugins or mods
- * folder. A file that the author doesn't let other apps download is listed for the user to get from the site.
+ * Installs mods from Modrinth, plugins from Hangar and data packs from Modrinth or CurseForge: works out what has to be
+ * downloaded (the file and the mods it requires), downloads each from an official site, checks its checksum, and puts it
+ * in the server's plugins, mods or datapacks folder. A file that the author doesn't let other apps download is listed
+ * for the user to get from the site.
  */
 public final class ModInstaller {
     /** One file to put into the folder. {@code url} is null when it can't be downloaded from here. */
@@ -38,6 +39,9 @@ public final class ModInstaller {
         }
     }
 
+    /** Where a download goes: its folder, the list of what Server Haven put there, and what a file there is called. */
+    private record Target(Path folder, InstalledIndex index, String extension, boolean dropClientOnly) {}
+
     private ModInstaller() {}
 
     // --- planning -------------------------------------------------------------------------------------------
@@ -48,10 +52,6 @@ public final class ModInstaller {
         if (loader == null) {
             throw new IOException(profile.type().displayName() + " servers don't use mods.");
         }
-        List<Download> downloads = new ArrayList<>();
-        List<String> notes = new ArrayList<>();
-        downloads.add(fromModrinth(c.project().title(), c.project().page(), c.version(), false));
-
         // What is already in the folder: a required mod that is there (turned on) doesn't have to be installed again.
         Set<String> haveFiles = new HashSet<>();
         Set<String> haveIds = new HashSet<>();
@@ -66,6 +66,30 @@ public final class ModInstaller {
                 }
             }
         } catch (IOException ignored) { }
+        return planModrinth(c, loader, ".jar", profile.version(), "mod", profile.type().displayName() + " " + profile.version(),
+                haveFiles, haveIds, index);
+    }
+
+    /** The data pack, and every data pack it requires that isn't installed yet. */
+    public static Plan planModrinthDataPack(Modrinth.Candidate c, ServerProfile profile) throws IOException {
+        Set<String> haveFiles = new HashSet<>();
+        try {
+            for (DataPacks.Entry e : DataPacks.scan(DataPacks.folderOf(profile))) {
+                if (e.enabled() && !e.folder()) {
+                    haveFiles.add(e.packName().toLowerCase(Locale.ROOT));
+                }
+            }
+        } catch (IOException ignored) { }
+        return planModrinth(c, Modrinth.DATA_PACK_LOADER, ".zip", profile.version(), "data pack", "Minecraft " + profile.version(),
+                haveFiles, new HashSet<>(), InstalledIndex.loadDataPacks(profile.dir()));
+    }
+
+    private static Plan planModrinth(Modrinth.Candidate c, String loader, String extension, String mcVersion, String noun,
+                                     String forWhat, Set<String> haveFiles, Set<String> haveIds, InstalledIndex index)
+            throws IOException {
+        List<Download> downloads = new ArrayList<>();
+        List<String> notes = new ArrayList<>();
+        downloads.add(fromModrinth(c.project().title(), c.project().page(), c.version(), false));
 
         // Something Server Haven installed earlier counts as there only while its file still is.
         java.util.function.Predicate<String> installed = id -> {
@@ -99,10 +123,10 @@ public final class ModInstaller {
                     if (!seen.add(projectId) || installed.test(projectId)) {
                         continue;
                     }
-                    file = Modrinth.newest(projectId, loader, profile.version());
+                    file = Modrinth.newest(projectId, loader, mcVersion, extension);
                     if (file == null) {
-                        notes.add("It also needs the mod " + projectId + ", but Modrinth has no version of that for "
-                                + profile.type().displayName() + " " + profile.version() + ". https://modrinth.com/project/" + projectId);
+                        notes.add("It also needs the " + noun + " " + projectId + ", but Modrinth has no version of that for "
+                                + forWhat + ". https://modrinth.com/project/" + projectId);
                         continue;
                     }
                 }
@@ -125,10 +149,24 @@ public final class ModInstaller {
         return new Plan(downloads, notes);
     }
 
-    private static Download fromModrinth(String title, String page, Modrinth.Version v, boolean dependency) {
+    static Download fromModrinth(String title, String page, Modrinth.Version v, boolean dependency) {
         boolean sha512 = v.sha512() != null;
         return new Download(title, v.fileName(), v.url(), sha512 ? "SHA-512" : "SHA-1", sha512 ? v.sha512() : v.sha1(), v.size(),
                 page, "modrinth", v.projectId(), v.id(), dependency);
+    }
+
+    /** A file of a project on CurseForge ({@code url} is null when its author doesn't let other apps download it). */
+    static Download fromCurseForge(String title, String page, CurseForge.File f, boolean dependency) {
+        return new Download(title, f.fileName(), f.url(), "SHA-1", f.sha1(), f.size(), page, "curseforge",
+                Long.toString(f.modId()), Long.toString(f.id()), dependency);
+    }
+
+    /** A release of a plugin on Hangar ({@code url} is null when the file is hosted elsewhere). */
+    static Download fromHangar(Hangar.Project project, Hangar.Release r) {
+        String page = r.url() == null && r.externalUrl() != null ? r.externalUrl() : project.page();
+        String fileName = r.fileName() == null ? project.slug() + "-" + r.name() + ".jar" : r.fileName();
+        return new Download(project.name(), fileName, r.url(), "SHA-256", r.sha256(), r.size(), page,
+                "hangar", project.owner() + "/" + project.slug(), r.name(), false);
     }
 
     /** The plugin; plugins it requires are only mentioned, because Hangar lists them by name. */
@@ -140,10 +178,12 @@ public final class ModInstaller {
                 notes.add("It also needs the plugin " + d.name() + (d.externalUrl() == null ? "." : ": " + d.externalUrl()));
             }
         }
-        String page = r.url() == null && r.externalUrl() != null ? r.externalUrl() : c.project().page();
-        String fileName = r.fileName() == null ? c.project().slug() + "-" + r.name() + ".jar" : r.fileName();
-        return new Plan(List.of(new Download(c.project().name(), fileName, r.url(), "SHA-256", r.sha256(), r.size(), page,
-                "hangar", c.project().owner() + "/" + c.project().slug(), r.name(), false)), notes);
+        return new Plan(List.of(fromHangar(c.project(), r)), notes);
+    }
+
+    /** The data pack from CurseForge. CurseForge doesn't say what a pack requires, so there is only the one file. */
+    public static Plan planCurseForgeDataPack(CurseForge.DataPackCandidate c) {
+        return new Plan(List.of(fromCurseForge(c.pack().name(), c.pack().page(), c.file(), false)), List.of());
     }
 
     // --- installing -----------------------------------------------------------------------------------------
@@ -154,9 +194,21 @@ public final class ModInstaller {
         if (folder == null) {
             throw new IOException("This server has no plugins or mods folder.");
         }
-        Files.createDirectories(folder);
         boolean mods = "mods".equals(profile.type().extrasFolder());
-        InstalledIndex index = InstalledIndex.load(profile.dir());
+        return installInto(items, new Target(folder, InstalledIndex.load(profile.dir()), ".jar", mods), progress);
+    }
+
+    /** As {@link #install}, but into the datapacks folder of the server's world. */
+    public static Outcome installDataPacks(List<Download> items, ServerProfile profile, ServerManager.Progress progress)
+            throws IOException {
+        return installInto(items, new Target(DataPacks.folderOf(profile), InstalledIndex.loadDataPacks(profile.dir()), ".zip", false),
+                progress);
+    }
+
+    private static Outcome installInto(List<Download> items, Target target, ServerManager.Progress progress) throws IOException {
+        Path folder = target.folder();
+        Files.createDirectories(folder);
+        InstalledIndex index = target.index();
         List<String> installed = new ArrayList<>();
         List<String> replaced = new ArrayList<>();
         List<Manual> manual = new ArrayList<>();
@@ -178,13 +230,13 @@ public final class ModInstaller {
                         + URI.create(d.url()).getHost() + ".");
                 continue;
             }
-            String problem = fileNameProblem(d.fileName());
+            String problem = fileNameProblem(d.fileName(), target.extension());
             if (problem != null) {
                 failed.put(d.title(), problem);
                 continue;
             }
             try {
-                installOne(d, folder, index, mods, replaced, installed, clientOnly, progress, base, 1.0 / items.size());
+                installOne(d, target, replaced, installed, clientOnly, progress, base, 1.0 / items.size());
             } catch (InterruptedIOException e) {
                 index.save();
                 throw e;
@@ -196,9 +248,10 @@ public final class ModInstaller {
         return new Outcome(installed, replaced, manual, clientOnly, failed);
     }
 
-    private static void installOne(Download d, Path folder, InstalledIndex index, boolean mods, List<String> replaced,
-                                   List<String> installed, List<String> clientOnly, ServerManager.Progress progress,
-                                   double base, double share) throws IOException {
+    private static void installOne(Download d, Target t, List<String> replaced, List<String> installed, List<String> clientOnly,
+                                   ServerManager.Progress progress, double base, double share) throws IOException {
+        Path folder = t.folder();
+        InstalledIndex index = t.index();
         Path target = folder.resolve(d.fileName());
         Path off = folder.resolve(d.fileName() + ModFolder.DISABLED);
         Map.Entry<String, InstalledIndex.Item> old = index.findProject(d.source(), d.projectId());
@@ -231,7 +284,7 @@ public final class ModInstaller {
                             progress.update("Downloading " + d.title() + "...", base + share * done / total);
                         }
                     });
-            if (mods && ModInfo.isClientOnly(target)) {
+            if (t.dropClientOnly() && ModInfo.isClientOnly(target)) {
                 Files.deleteIfExists(target);
                 restore(archived, folder, oldName);
                 clientOnly.add(d.title());
@@ -279,12 +332,17 @@ public final class ModInstaller {
 
     /** A message if {@code name} can't safely be used as the name of a downloaded jar, else null. */
     static String fileNameProblem(String name) {
+        return fileNameProblem(name, ".jar");
+    }
+
+    /** A message if {@code name} can't safely be used as the name of a downloaded file that ends in {@code extension}, else null. */
+    static String fileNameProblem(String name, String extension) {
         if (name == null || name.isBlank() || name.length() > 150 || name.contains("..") || !name.equals(name.strip())
                 || name.chars().anyMatch(c -> c < 0x20 || "<>:\"/\\|?*".indexOf(c) >= 0)) {
             return "The site gave a file name that can't be used: " + name;
         }
-        if (!name.toLowerCase(Locale.ROOT).endsWith(".jar")) {
-            return "\"" + name + "\" isn't a jar file, so it can't be installed here.";
+        if (!name.toLowerCase(Locale.ROOT).endsWith(extension)) {
+            return "\"" + name + "\" isn't a " + extension.substring(1) + " file, so it can't be installed here.";
         }
         return null;
     }

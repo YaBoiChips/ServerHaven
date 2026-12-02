@@ -1,7 +1,8 @@
 # Server Haven
 
 Build, run and manage Minecraft servers from one window. Pick a server type and version, and Server Haven downloads and sets
-it up, starts it, shows its console, and lets you add mods and plugins, import modpacks and keep an eye on crashes.
+it up, starts it, shows its console, and lets you add mods, plugins and data packs, import modpacks, move a server to a newer
+Minecraft version and keep an eye on crashes.
 
 Server Haven brings its own Java, so there is nothing else to install first.
 
@@ -59,6 +60,27 @@ Your servers, worlds and settings are kept in a `ServerHaven` folder in your hom
 on Windows, `~/ServerHaven` on Linux). Installing, updating and uninstalling Server Haven leave that folder alone.
 
 Minecraft servers need you to accept Mojang's EULA. Server Haven shows it and asks before it starts a server for the first time.
+
+### Mods, plugins and data packs
+
+Each server has a **Mods** or **Plugins** tab and a **Data packs** tab. **Find** searches Modrinth (mods and data packs),
+Hangar (plugins) and CurseForge (data packs and modpacks) and installs what you pick, with the libraries it needs.
+
+### Updating a server to a newer Minecraft version
+
+Stop the server and press **Update...**. Choose the version to move to (and the build, for server types that have them), then
+**Check what can be updated**. Server Haven looks up every mod, plugin and data pack on Modrinth, Hangar and CurseForge and
+shows you:
+
+- **Can be updated**: a version that works on the new Minecraft exists. Untick the ones you want to leave alone.
+- **Can't be updated**: no version exists for it (or it can't be downloaded automatically). Tick the ones to turn off, so the
+  server can still start; they stay in their folder with `.disabled` on the name.
+- **Already work**: they list the new version as supported and stay as they are.
+
+Nothing changes until you press **Update the server**. Then Server Haven saves a copy of the world (a newer Minecraft changes
+the world, and an older one can't open it again), installs the new server software, and updates and turns off what you chose.
+The old `server.jar` goes to `old-server`, and replaced files go to `old-mods`, `old-plugins` or `old-datapacks`, so nothing is
+deleted. Choosing the version the server is already on updates only the newest build and the add-ons that have newer files.
 
 ## Building the installers yourself
 

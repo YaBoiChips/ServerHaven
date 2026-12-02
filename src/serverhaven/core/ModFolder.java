@@ -45,7 +45,7 @@ public final class ModFolder {
     public static final class NameTakenException extends IOException {
         private static final long serialVersionUID = 1L;
 
-        NameTakenException(String message) {
+        public NameTakenException(String message) {
             super(message);
         }
     }
