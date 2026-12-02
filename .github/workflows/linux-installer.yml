@@ -1,0 +1,107 @@
+# Builds the Linux installers of Server Haven (.deb, .rpm and a portable .tar.gz) and adds them to the GitHub release.
+#
+# jpackage can only make a Linux package on Linux, so this runs on GitHub's Linux machines when a release is published.
+# The .msi for Windows is still built by hand (installer/build-installer.ps1); see installer/RELEASING.md.
+#
+# You can also start it by hand from the Actions tab ("Run workflow"): the packages are then only kept as downloads of that run.
+#
+# One-time setup: to get the built-in CurseForge key into these packages, add it to the repository as a secret named
+# CURSEFORGE_API_KEY (Settings > Secrets and variables > Actions). Without it the packages are built without the key.
+name: Linux installers
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deb:
+    name: .deb and .tar.gz
+    # The oldest Ubuntu GitHub offers: a .deb built on a newer one asks for newer system libraries than older distributions have.
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '26'
+      - name: Check that the release tag is the version in version.txt
+        if: github.event_name == 'release'
+        run: |
+          file_version="$(tr -d '[:space:]' < src/serverhaven/core/version.txt)"
+          if [ "${GITHUB_REF_NAME#v}" != "$file_version" ]; then
+            echo "::error::The release is tagged $GITHUB_REF_NAME but src/serverhaven/core/version.txt says $file_version."
+            exit 1
+          fi
+      - name: Add the built-in CurseForge key
+        env:
+          CURSEFORGE_API_KEY: ${{ secrets.CURSEFORGE_API_KEY }}
+        run: |
+          if [ -n "$CURSEFORGE_API_KEY" ]; then
+            printf '%s\n' "$CURSEFORGE_API_KEY" > src/serverhaven/core/curseforge.key
+          else
+            echo "::warning::There is no CURSEFORGE_API_KEY secret, so these packages have no built-in CurseForge key."
+          fi
+      - name: Build
+        run: |
+          # The libraries are installed so jpackage can see which ones a Java window needs and list them as the .deb's dependencies.
+          sudo apt-get update
+          sudo apt-get install -y fakeroot libx11-6 libxext6 libxi6 libxrender1 libxtst6 libfreetype6 libfontconfig1 libasound2
+          bash installer/build-linux.sh --type deb,tar
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-deb-tar
+          path: |
+            out/installer/*.deb
+            out/installer/*.tar.gz
+          if-no-files-found: error
+
+  rpm:
+    name: .rpm
+    runs-on: ubuntu-latest
+    # Fedora, so jpackage can look up which rpm packages hold the libraries a Java window needs and list them as dependencies.
+    container: fedora:latest
+    steps:
+      - name: Install the tools
+        run: dnf install -y git tar gzip findutils which binutils rpm-build libX11 libXext libXi libXrender libXtst freetype fontconfig alsa-lib
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '26'
+      - name: Add the built-in CurseForge key
+        env:
+          CURSEFORGE_API_KEY: ${{ secrets.CURSEFORGE_API_KEY }}
+        run: |
+          if [ -n "$CURSEFORGE_API_KEY" ]; then
+            printf '%s\n' "$CURSEFORGE_API_KEY" > src/serverhaven/core/curseforge.key
+          else
+            echo "::warning::There is no CURSEFORGE_API_KEY secret, so this package has no built-in CurseForge key."
+          fi
+      - name: Build
+        run: bash installer/build-linux.sh --type rpm
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-rpm
+          path: out/installer/*.rpm
+          if-no-files-found: error
+
+  attach:
+    name: Add to the release
+    if: github.event_name == 'release'
+    needs: [deb, rpm]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: packages
+          merge-multiple: true
+      - name: Upload to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$GITHUB_REF_NAME" packages/* --clobber --repo "$GITHUB_REPOSITORY"
