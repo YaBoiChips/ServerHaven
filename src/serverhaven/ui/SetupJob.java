@@ -6,6 +6,7 @@ import serverhaven.core.ServerManager;
 import serverhaven.core.ServerSetup;
 import serverhaven.core.ServerSetup.Status;
 import serverhaven.core.ServerSetup.Step;
+import serverhaven.core.StartingMods;
 
 import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
@@ -167,7 +168,11 @@ final class SetupJob extends JPanel {
             StepRow row = new StepRow(step);
             row.setTitle(step.label(request.type()));
             rows.put(step, row);
-            row.setVisible(step != Step.INSTALL || request.type().needsInstall());
+            row.setVisible(switch (step) {
+                case INSTALL -> request.type().needsInstall();
+                case MODS -> !request.mods().isEmpty();
+                default -> true;
+            });
             stepList.add(row);
         }
 
@@ -273,11 +278,13 @@ final class SetupJob extends JPanel {
         } else {
             phase = Phase.DONE;
             if (!result.launched() && result.eulaDeclined()) {
+                boolean missing = result.mods() != null && !result.mods().complete();
                 JOptionPane.showMessageDialog(this,
                         "\"" + name + "\" was created, but it can't start until you accept the Minecraft EULA.\n"
-                                + "Press Start on its page and you'll be asked again.",
+                                + "Press Start on its page and you'll be asked again."
+                                + (missing ? "\n\nSome of the mods aren't in it. Its console lists them; add them first." : ""),
                         "EULA not accepted", JOptionPane.INFORMATION_MESSAGE);
-            } else if (!result.launched()) {
+            } else if (!result.launched() && !result.heldForMods()) {
                 JOptionPane.showMessageDialog(this,
                         "\"" + name + "\" was created but not started.\n"
                                 + "Change its port in Settings (or stop the other server), then press Start on its page.",
@@ -360,6 +367,23 @@ final class SetupJob extends JPanel {
                 appendLog("[" + step.label(request.type()) + "] " + stepStatus.name().toLowerCase()
                         + (detail == null || detail.isBlank() ? "" : ": " + detail));
             });
+        }
+
+        @Override
+        public void stepProgress(Step step, String detail, double fraction) {
+            SwingUtilities.invokeLater(() -> {
+                rows.get(step).set(Status.RUNNING, detail);
+                bar.setStringPainted(false);
+                bar.setIndeterminate(fraction < 0);
+                if (fraction >= 0) {
+                    bar.setValue((int) (fraction * 1000));
+                }
+            });
+        }
+
+        @Override
+        public boolean confirmMissingMods(ServerInstance created, StartingMods.Report report) throws InterruptedException {
+            return ask(() -> MissingModsDialog.startAnyway(SetupJob.this, name, report));
         }
 
         @Override

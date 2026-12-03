@@ -66,6 +66,20 @@ Minecraft servers need you to accept Mojang's EULA. Server Haven shows it and as
 Each server has a **Mods** or **Plugins** tab and a **Data packs** tab. **Find** searches Modrinth (mods and data packs),
 Hangar (plugins) and CurseForge (data packs and modpacks) and installs what you pick, with the libraries it needs.
 
+### Starting a new server with mods
+
+Choose **Forge**, **Fabric** or **NeoForge** on the new server page and a **Mods** row appears. It is optional, and takes
+any mix of:
+
+- **Add modpack...**: a Modrinth `.mrpack` or CurseForge `.zip` file you downloaded. The page switches to the server type,
+  Minecraft version and loader version the pack was made for.
+- **Find mods...**: mods from Modrinth. What they need is added for you.
+- **Add files...**: mod `.jar` files already on your PC.
+
+Everything is installed before the server's first start, so the world is made with the mods. If something can't be installed
+(for example a mod whose author only allows downloading it from its own page), Server Haven lists it and asks before
+starting: wait and add it yourself, or start without it.
+
 ### Updating a server to a newer Minecraft version
 
 Stop the server and press **Update...**. Choose the version to move to (and the build, for server types that have them), then

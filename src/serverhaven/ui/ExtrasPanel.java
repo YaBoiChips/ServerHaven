@@ -146,7 +146,7 @@ final class ExtrasPanel extends JPanel {
         card.add(top, BorderLayout.NORTH);
         card.add(scroll, BorderLayout.CENTER);
         card.add(status, BorderLayout.SOUTH);
-        browse = new BrowsePanel(server, new BrowsePanel.Host() {
+        browse = new BrowsePanel(server.profile(), new BrowsePanel.Host() {
             @Override
             public boolean canInstall(boolean replacing) {
                 return canInstallNow(replacing);

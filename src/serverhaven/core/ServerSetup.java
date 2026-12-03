@@ -15,10 +15,13 @@ import java.util.Optional;
 /**
  * Builds a new server end to end: create the folder, make sure the right Java for that Minecraft version is available
  * (downloading one if the PC has none), download the server (for Forge, NeoForge and Spigot an installer that is then
- * run to produce it), run it once so it generates its files, apply the chosen settings, get the EULA accepted, then run
- * it for real.
+ * run to produce it), run it once so it generates its files, apply the chosen settings, put in the modpack or mods that
+ * were asked for, get the EULA accepted, then run it for real.
  */
 public final class ServerSetup {
+    /** Where the download for a server comes from. A seam for tests; normally {@link ServerSources}. */
+    public static volatile ServerUpgrade.Software software = ServerSources::resolve;
+
     public enum Step {
         CREATE("Create the server folder"),
         /** Finds the Java this Minecraft version needs on the PC, or downloads it. */
@@ -28,6 +31,8 @@ public final class ServerSetup {
         INSTALL("Install the server"),
         GENERATE("Run once to generate files"),
         CONFIGURE("Apply your settings"),
+        /** Only when a modpack or mods were asked for. They go in before the server's first real start. */
+        MODS("Install your mods"),
         EULA("Accept the Minecraft EULA"),
         LAUNCH("Start the server");
 
@@ -84,6 +89,17 @@ public final class ServerSetup {
         default boolean confirmStart(ServerInstance instance) throws InterruptedException {
             return true;
         }
+
+        /** How far a long step that reports it (installing mods) has got; {@code fraction} is -1 when unknown. */
+        default void stepProgress(Step step, String detail, double fraction) {}
+
+        /**
+         * Some of the mods that were asked for aren't in the server. Whether to start it anyway: its world would then
+         * be made without them, so the answer is no unless someone says yes.
+         */
+        default boolean confirmMissingMods(ServerInstance instance, StartingMods.Report report) throws InterruptedException {
+            return false;
+        }
     }
 
     public record Request(
@@ -97,7 +113,18 @@ public final class ServerSetup {
             List<String> whitelist,
             String resourcePack,
             String packAddress,
-            BufferedImage icon) {
+            BufferedImage icon,
+            StartingMods mods) {
+        public Request {
+            mods = mods == null ? StartingMods.NONE : mods;
+        }
+
+        /** Without a modpack or mods. */
+        public Request(Path dir, McVersion version, ServerType type, String build, ServerOptions options, int ramMb,
+                       String javaPath, List<String> whitelist, String resourcePack, String packAddress, BufferedImage icon) {
+            this(dir, version, type, build, options, ramMb, javaPath, whitelist, resourcePack, packAddress, icon, StartingMods.NONE);
+        }
+
         /** Without an icon. */
         public Request(Path dir, McVersion version, ServerType type, String build, ServerOptions options, int ramMb,
                        String javaPath, List<String> whitelist, String resourcePack, String packAddress) {
@@ -116,9 +143,11 @@ public final class ServerSetup {
         }
     }
 
-    public record Result(ServerInstance instance, boolean launched, boolean eulaDeclined) {
+    /** {@code mods} is what happened to the mods that were asked for, or null if none were. */
+    public record Result(ServerInstance instance, boolean launched, boolean eulaDeclined, boolean heldForMods,
+                         StartingMods.Report mods) {
         public Result(ServerInstance instance, boolean launched) {
-            this(instance, launched, !launched);
+            this(instance, launched, !launched, false, null);
         }
     }
 
@@ -134,6 +163,12 @@ public final class ServerSetup {
             if (Files.exists(req.dir())) {
                 throw new IOException("The folder " + req.dir() + " already exists.");
             }
+            // Better to find out now than after the server has been downloaded and installed.
+            String modsProblem = req.mods().problemFor(type, req.version().id());
+            if (modsProblem != null) {
+                throw new IOException(modsProblem);
+            }
+            req.mods().checkFiles();
             Files.createDirectories(req.dir());
             ServerProfile profile = new ServerProfile(req.dir(), req.version().id(), req.ramMb(), 8, req.javaPath());
             profile.setType(type);
@@ -143,7 +178,7 @@ public final class ServerSetup {
             step = Step.JAVA;
             ui.stepChanged(step, Status.RUNNING,
                     "Looking up " + type.displayName() + " for Minecraft " + req.version().id() + "...");
-            ServerSources.Source source = ServerSources.resolve(type, req.version(), req.build());
+            ServerSources.Source source = software.resolve(type, req.version(), req.build());
             profile.setJavaMajor(source.javaMajor());
             profile.setBuild(source.build());
             String javaDetail = chooseJava(req, profile, source, ui);
@@ -216,6 +251,21 @@ public final class ServerSetup {
                 unresolved = writeWhitelist(profile, req.whitelist(), instance);
             }
             ui.stepChanged(step, Status.DONE, describe(req));
+
+            StartingMods.Report mods = null;
+            if (!req.mods().isEmpty()) {
+                step = Step.MODS;
+                ui.stepChanged(step, Status.RUNNING, "Installing...");
+                mods = installMods(req, profile, ui);
+                note(instance, mods);
+                // The pack may carry an icon of its own; the one the user chose wins.
+                if (req.icon() != null) {
+                    ServerIcon.write(req.dir(), req.icon());
+                }
+                instance.refreshIcon();
+                ui.stepChanged(step, mods.complete() ? Status.DONE : Status.FAILED, mods.summary());
+            }
+            // From here on the server is worth keeping. Until now, cancelling or failing deletes it.
             discardOnFailure = false;
 
             step = Step.EULA;
@@ -224,17 +274,22 @@ public final class ServerSetup {
                 ui.stepChanged(step, Status.FAILED, "Declined");
                 ui.stepChanged(Step.LAUNCH, Status.SKIPPED, "Needs the EULA");
                 instance.note("EULA declined. The server is set up but can't start until you accept it.");
-                return new Result(instance, false);
+                return new Result(instance, false, true, false, mods);
             }
             Eula.accept(req.dir());
             ui.stepChanged(step, Status.DONE, "eula=true");
 
             step = Step.LAUNCH;
             ui.stepChanged(step, Status.RUNNING, "Starting with " + req.ramMb() + " MB...");
+            if (mods != null && !mods.complete() && !ui.confirmMissingMods(instance, mods)) {
+                ui.stepChanged(step, Status.SKIPPED, "Waiting for the missing mods");
+                instance.note("The server wasn't started, so you can add what's missing first. Press Start when it's ready.");
+                return new Result(instance, false, false, true, mods);
+            }
             if (!ui.confirmStart(instance)) {
                 ui.stepChanged(step, Status.SKIPPED, "Not started");
                 instance.note("The server is set up but wasn't started. Press Start on its page when it's ready.");
-                return new Result(instance, false, false);
+                return new Result(instance, false, false, false, mods);
             }
             instance.start(req.ramMb());
             ui.stepChanged(step, Status.DONE, "Server process started");
@@ -242,7 +297,7 @@ public final class ServerSetup {
             if (!unresolved.isEmpty()) {
                 addToWhitelistWhenReady(instance, unresolved);
             }
-            return new Result(instance, true);
+            return new Result(instance, true, false, false, mods);
         } catch (InterruptedIOException e) {
             discardPartialServer(instance, req.dir(), discardOnFailure);
             throw new InterruptedException("Setup cancelled");
@@ -253,6 +308,46 @@ public final class ServerSetup {
             ui.stepChanged(step, Status.FAILED, e.getMessage());
             discardPartialServer(instance, req.dir(), discardOnFailure);
             throw e;
+        }
+    }
+
+    /** Installs the pack and mods. Only being cancelled stops the setup; anything else is part of the report. */
+    private static StartingMods.Report installMods(Request req, ServerProfile profile, Ui ui)
+            throws IOException, InterruptedException {
+        Modpack.Pack pack = req.mods().pack();
+        String warning = pack == null ? null : Modpack.warningFor(pack, profile);
+        if (warning != null) {
+            ui.output("Note: " + warning);
+        }
+        StartingMods.Report report;
+        try {
+            report = req.mods().install(profile, (text, fraction) -> ui.stepProgress(Step.MODS, text, fraction));
+        } catch (InterruptedIOException e) {
+            throw e;
+        } catch (IOException | RuntimeException e) {
+            report = StartingMods.Report.nothing(e.getMessage() == null ? e.toString() : e.getMessage());
+        }
+        if (Thread.currentThread().isInterrupted()) {
+            throw new InterruptedException("Setup cancelled");
+        }
+        return report;
+    }
+
+    /** Writes what happened to the mods into the server's console, where it stays after the setup page is gone. */
+    private static void note(ServerInstance instance, StartingMods.Report mods) {
+        instance.note(mods.summary() + ", before the first start.");
+        if (!mods.clientOnly().isEmpty()) {
+            instance.note("Left out, because only the game client uses " + (mods.clientOnly().size() == 1 ? "it" : "them")
+                    + ": " + String.join(", ", mods.clientOnly()));
+        }
+        if (!mods.alreadyThere().isEmpty()) {
+            instance.note("Already there, so not put in twice: " + String.join(", ", mods.alreadyThere()));
+        }
+        mods.failed().forEach((title, why) -> instance.note("Couldn't install " + title + ": " + why));
+        for (ModInstaller.Manual m : mods.manual()) {
+            // A pack doesn't always say where a file it can't download comes from.
+            instance.note("Download " + m.title() + " yourself and put it in the mods folder"
+                    + (m.page() == null || m.page().isBlank() ? "." : ": " + m.page()));
         }
     }
 

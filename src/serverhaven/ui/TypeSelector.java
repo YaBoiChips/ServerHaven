@@ -23,9 +23,11 @@ final class TypeSelector extends JPanel {
 
     private final transient Map<ServerType, Choice> choices = new EnumMap<>(ServerType.class);
     private ServerType selected = ServerType.VANILLA;
+    private final transient Consumer<ServerType> changed;
 
     TypeSelector(Consumer<ServerType> onChange) {
         super(new GridLayout(2, 3, 8, 8));
+        this.changed = onChange;
         setOpaque(false);
         ButtonGroup group = new ButtonGroup();
         for (ServerType type : ServerType.values()) {
@@ -45,6 +47,15 @@ final class TypeSelector extends JPanel {
 
     ServerType selected() {
         return selected;
+    }
+
+    /** Chooses a type from code, with the same effect as clicking it. */
+    void select(ServerType type) {
+        choices.get(type).setSelected(true);
+        if (selected != type) {
+            selected = type;
+            changed.accept(type);
+        }
     }
 
     @Override

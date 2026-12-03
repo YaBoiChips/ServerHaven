@@ -55,6 +55,8 @@ final class ServerPanel extends JPanel {
     private final List<JPanel> pageList = new ArrayList<>();
     private javax.swing.JDialog crashDialog;
     private final Timer clock = new Timer(1000, e -> refreshStatus());
+    /** Goes off when a server that is still stopping can be asked again, to bring the Stop button back. */
+    private final Timer stopAgain = new Timer(0, e -> refresh());
     private int maxPlayers = ServerOptions.DEFAULTS.maxPlayers();
 
     ServerPanel(ServerInstance server, ServerManager manager) {
@@ -101,7 +103,12 @@ final class ServerPanel extends JPanel {
         tabBar.select(0);
 
         start.addActionListener(e -> onStart());
-        stop.addActionListener(e -> server.stop());
+        stopAgain.setRepeats(false);
+        stop.addActionListener(e -> {
+            server.stop();
+            // Asking again doesn't change the server's state, so the button has to be turned off from here.
+            refresh();
+        });
         restart.addActionListener(e -> {
             if (confirmPort(false)) {
                 server.restart();
@@ -171,6 +178,7 @@ final class ServerPanel extends JPanel {
     /** Stops this page's timers. */
     void dispose() {
         clock.stop();
+        stopAgain.stop();
         console.dispose();
         if (crashDialog != null) {
             crashDialog.dispose();
@@ -244,7 +252,14 @@ final class ServerPanel extends JPanel {
     private void refresh() {
         State s = server.state();
         start.setEnabled(s == State.STOPPED);
-        stop.setEnabled(s == State.STARTING || s == State.RUNNING);
+        boolean canStop = server.canStop();
+        stop.setEnabled(canStop);
+        stop.setToolTipText(canStop && s == State.STOPPING ? "It hasn't stopped yet. Press to ask it again." : null);
+        Duration wait = server.untilStopAgain();
+        if (!wait.isZero()) {
+            stopAgain.setInitialDelay((int) wait.toMillis() + 20);
+            stopAgain.restart();
+        }
         restart.setEnabled(s == State.RUNNING);
         kill.setEnabled(s != State.STOPPED);
         update.setEnabled(s == State.STOPPED);

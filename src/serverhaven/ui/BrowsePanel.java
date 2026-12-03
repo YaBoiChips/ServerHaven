@@ -8,7 +8,6 @@ import serverhaven.core.ModFolder;
 import serverhaven.core.ModIcon;
 import serverhaven.core.ModInstaller;
 import serverhaven.core.Modrinth;
-import serverhaven.core.ServerInstance;
 import serverhaven.core.ServerManager;
 import serverhaven.core.ServerProfile;
 import serverhaven.core.ServerType;
@@ -40,7 +39,8 @@ import java.util.Set;
  * Finds and installs mods from Modrinth (Forge, Fabric and NeoForge servers), plugins from Hangar (Paper and
  * Spigot servers), or, in data pack mode, data packs from Modrinth or CurseForge (any server). It lists only what has a
  * version for the server's Minecraft version and loader, leaves out mods for the game client only, and installs the file
- * with whatever it requires.
+ * with whatever it requires. For a server that is still to be built, the mods are only picked here (see {@link Picker})
+ * and installed when it is.
  */
 final class BrowsePanel extends JPanel {
     /** What the Plugins or Mods tab tells this panel about the server. */
@@ -53,6 +53,19 @@ final class BrowsePanel extends JPanel {
         void installed(String message, boolean any, boolean problem);
 
         void back();
+
+        /** Non-null to only choose mods here, without installing them. */
+        default Picker picker() {
+            return null;
+        }
+    }
+
+    /** The mods chosen for a server that doesn't exist yet. */
+    interface Picker {
+        boolean chosen(String projectId);
+
+        /** Chooses the mod, or takes it off the list if it was chosen already. */
+        void toggle(Modrinth.Project mod);
     }
 
     private record Item(String title, String author, String description, long downloads, String page, String source,
@@ -64,9 +77,9 @@ final class BrowsePanel extends JPanel {
     private static final int ROW_HEIGHT = 74;
     private static final int ICON_SIZE = 48;
 
-    private final ServerInstance server;
     private final ServerProfile profile;
     private final Host host;
+    private final Picker picker;
     private final boolean dataPacks;
     private final boolean hangar;
     /** The site being searched: Hangar, Modrinth, or (for data packs only) CurseForge. */
@@ -90,16 +103,16 @@ final class BrowsePanel extends JPanel {
     private boolean loadedOnce;
     private String query = "";
 
-    BrowsePanel(ServerInstance server, Host host) {
-        this(server, host, false);
+    BrowsePanel(ServerProfile profile, Host host) {
+        this(profile, host, false);
     }
 
     /** {@code dataPacks}: find data packs (on Modrinth or CurseForge) instead of the server's plugins or mods. */
-    BrowsePanel(ServerInstance server, Host host, boolean dataPacks) {
+    BrowsePanel(ServerProfile profile, Host host, boolean dataPacks) {
         super(new BorderLayout());
-        this.server = server;
-        this.profile = server.profile();
+        this.profile = profile;
         this.host = host;
+        this.picker = host.picker();
         this.dataPacks = dataPacks;
         this.hangar = !dataPacks && profile.type().reloadsPlugins();
         this.source = hangar ? "Hangar" : "Modrinth";
@@ -107,7 +120,8 @@ final class BrowsePanel extends JPanel {
         setOpaque(false);
         setBorder(BorderFactory.createEmptyBorder(14, 0, 0, 0));
 
-        ThemedButton back = new ThemedButton("Back to installed " + noun, ThemedButton.Kind.DEFAULT);
+        ThemedButton back = new ThemedButton(picker != null ? "Done" : "Back to installed " + noun,
+                picker != null ? ThemedButton.Kind.PRIMARY : ThemedButton.Kind.DEFAULT);
         back.addActionListener(e -> host.back());
         JPanel titleRow = new JPanel(new BorderLayout(10, 0));
         titleRow.setOpaque(false);
@@ -206,7 +220,8 @@ final class BrowsePanel extends JPanel {
                     + (t == ServerType.SPIGOT ? "; many also run on Spigot, but not all do." : "."));
         } else {
             hint.setText("Showing mods for " + t.displayName() + " " + profile.version()
-                    + ". Mods that are only for the game client are left out.");
+                    + ". Mods that are only for the game client are left out."
+                    + (picker != null ? " What a mod needs is added for you." : ""));
         }
     }
 
@@ -310,14 +325,16 @@ final class BrowsePanel extends JPanel {
 
     private void renderRows() {
         rows.removeAll();
-        InstalledIndex index = dataPacks ? InstalledIndex.loadDataPacks(profile.dir()) : InstalledIndex.load(profile.dir());
+        // When only picking, the server doesn't exist yet, so nothing is installed.
+        InstalledIndex index = picker != null ? null
+                : dataPacks ? InstalledIndex.loadDataPacks(profile.dir()) : InstalledIndex.load(profile.dir());
         Set<String> present = new HashSet<>();
         try {
             if (dataPacks) {
                 for (DataPacks.Entry e : DataPacks.scan(DataPacks.folderOf(profile))) {
                     present.add(e.packName().toLowerCase(Locale.ROOT));
                 }
-            } else {
+            } else if (picker == null) {
                 for (ModFolder.Entry e : ModFolder.scan(ModFolder.folderOf(profile))) {
                     present.add(e.jarName().toLowerCase(Locale.ROOT));
                 }
@@ -529,7 +546,7 @@ final class BrowsePanel extends JPanel {
             setMaximumSize(new Dimension(Integer.MAX_VALUE, ROW_HEIGHT));
             setAlignmentX(LEFT_ALIGNMENT);
 
-            var found = index.findProject(item.source(), item.projectId());
+            var found = index == null ? null : index.findProject(item.source(), item.projectId());
             boolean installed = found != null && present.contains(found.getKey());
             boolean same = installed && found.getValue().fileId().equals(item.fileId());
 
@@ -548,9 +565,11 @@ final class BrowsePanel extends JPanel {
             title.setToolTipText(tip);
             sub.setToolTipText(tip);
 
-            String tagText = same ? "Installed" : !item.tag().isEmpty() ? item.tag() : installed ? "An older version is installed" : "";
+            boolean picked = picker != null && picker.chosen(item.projectId());
+            String tagText = picked ? "Added" : same ? "Installed" : !item.tag().isEmpty() ? item.tag()
+                    : installed ? "An older version is installed" : "";
             JLabel tag = new JLabel(tagText, JLabel.RIGHT);
-            tag.setForeground(same ? Theme.OK : Theme.WARN);
+            tag.setForeground(same || picked ? Theme.OK : Theme.WARN);
             tag.setFont(tag.getFont().deriveFont(11.5f));
             fix(tag, 230, 20);
             JLabel downloads = new JLabel(compact(item.downloads()) + " downloads", JLabel.RIGHT);
@@ -559,9 +578,18 @@ final class BrowsePanel extends JPanel {
             fix(downloads, 110, 20);
 
             boolean update = installed && !same;
-            String label = !item.downloadable() ? "Open page" : same ? "Installed" : update ? "Update" : "Install";
-            ThemedButton button = new ThemedButton(label, same || !item.downloadable() ? ThemedButton.Kind.DEFAULT : ThemedButton.Kind.PRIMARY);
-            if (!item.downloadable()) {
+            String label = !item.downloadable() ? "Open page" : picker != null ? picked ? "Remove" : "Add"
+                    : same ? "Installed" : update ? "Update" : "Install";
+            ThemedButton button = new ThemedButton(label,
+                    same || picked || !item.downloadable() ? ThemedButton.Kind.DEFAULT : ThemedButton.Kind.PRIMARY);
+            if (picker != null) {
+                button.setToolTipText(picked ? "Don't put " + item.title() + " in the new server"
+                        : "Put " + item.title() + " in the new server");
+                button.addActionListener(e -> {
+                    picker.toggle(((Modrinth.Candidate) item.candidate()).project());
+                    renderRows();
+                });
+            } else if (!item.downloadable()) {
                 button.setToolTipText("Open its page in your browser");
                 button.addActionListener(e -> Links.open(BrowsePanel.this, item.page()));
             } else if (same) {

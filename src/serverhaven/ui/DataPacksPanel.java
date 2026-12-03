@@ -99,7 +99,7 @@ final class DataPacksPanel extends JPanel {
         card.add(scroll, BorderLayout.CENTER);
         card.add(status, BorderLayout.SOUTH);
 
-        browse = new BrowsePanel(server, new BrowsePanel.Host() {
+        browse = new BrowsePanel(server.profile(), new BrowsePanel.Host() {
             @Override
             public boolean canInstall(boolean replacing) {
                 State s = server.state();

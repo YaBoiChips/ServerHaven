@@ -43,6 +43,8 @@ public final class ServerInstance {
 
     /** How long a graceful stop gets before the process is killed. */
     private static final long STOP_GRACE_SECONDS = 90;
+    /** How long after being asked to stop a server that is still going can be asked again. */
+    private static final Duration STOP_RETRY_AFTER = Duration.ofSeconds(5);
     private static final int MAX_LOG_LINES = 5000;
     private static final Duration RESTART_DELAY = Duration.ofSeconds(5);
     private static final Duration STABLE_AFTER = Duration.ofMinutes(2);
@@ -86,6 +88,8 @@ public final class ServerInstance {
     volatile Duration stableAfter = STABLE_AFTER;
     /** Whether this run was asked to stop, by Server Haven or from the console. */
     private volatile boolean stopRequested;
+    /** When {@link #stop} last asked the server, as {@link System#nanoTime}; guarded by this. */
+    private long stopAskedAt;
     /** What the last crash was blamed on, until the server is started again. */
     private volatile CrashAnalyzer.Analysis lastCrash;
     /** Whether Server Haven started this run itself, after a crash or on a timer, rather than the user. */
@@ -290,21 +294,41 @@ public final class ServerInstance {
         reader.start();
     }
 
-    /** Asks the server to save and shut down; kills it if it hasn't stopped after a grace period. */
+    /**
+     * Asks the server to save and shut down; kills it if it hasn't stopped after a grace period. A server that is still
+     * starting can miss the request and carry on, so one that hasn't stopped a few seconds later can be asked again.
+     */
     public void stop() {
         Process p;
         synchronized (this) {
             p = process;
-            if (p == null || state == State.STOPPING) {
+            if (!canStop()) {
                 return;
             }
+            boolean again = state == State.STOPPING;
             stopRequested = true;
-            setState(State.STOPPING);
+            stopAskedAt = System.nanoTime();
+            if (again) {
+                // Pressing Stop while it is restarting means stop, so it isn't started again afterwards.
+                restartPending = false;
+                restartAutomatically = false;
+            } else {
+                setState(State.STOPPING);
+            }
             sendCommand("stop");
+            if (again) {
+                return;
+            }
         }
         Thread watchdog = new Thread(() -> {
             try {
-                if (!p.waitFor(STOP_GRACE_SECONDS, TimeUnit.SECONDS)) {
+                // Counted from the last time it was asked, so that a server asked again still has time to save.
+                for (long left = graceLeft(); left > 0; left = graceLeft()) {
+                    if (p.waitFor(left, TimeUnit.NANOSECONDS)) {
+                        return;
+                    }
+                }
+                if (p.isAlive()) {
                     note("The server didn't stop within " + STOP_GRACE_SECONDS + "s - forcing it to quit.");
                     p.destroyForcibly();
                 }
@@ -314,6 +338,24 @@ public final class ServerInstance {
         }, "stop-watchdog-" + profile.name());
         watchdog.setDaemon(true);
         watchdog.start();
+    }
+
+    /** Whether {@link #stop} would ask the server now: it is up, or it was asked a while ago and is still going. */
+    public synchronized boolean canStop() {
+        return process != null && untilStopAgain().isZero();
+    }
+
+    /** How long until a server that is stopping can be asked again; zero if it can be now, or it isn't stopping. */
+    public synchronized Duration untilStopAgain() {
+        if (state != State.STOPPING) {
+            return Duration.ZERO;
+        }
+        Duration left = STOP_RETRY_AFTER.minus(Duration.ofNanos(System.nanoTime() - stopAskedAt));
+        return left.isNegative() ? Duration.ZERO : left;
+    }
+
+    private synchronized long graceLeft() {
+        return stopAskedAt + TimeUnit.SECONDS.toNanos(STOP_GRACE_SECONDS) - System.nanoTime();
     }
 
     /** Stops the server, then starts it again once the process has fully exited. */
@@ -326,9 +368,10 @@ public final class ServerInstance {
             }
             return;
         }
+        // Asked to stop first: asking again, on a server already stopping, would drop a pending restart.
+        stop();
         restartPending = true;
         restartAutomatically = false;
-        stop();
     }
 
     private synchronized void scheduledRestart() {

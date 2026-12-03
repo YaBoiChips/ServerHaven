@@ -19,6 +19,7 @@ import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
@@ -238,8 +239,9 @@ public final class Modpack {
 
     /** Things worth knowing that don't stop the import: the pack wants another loader version than the server has. */
     public static String warningFor(Pack pack, ServerProfile profile) {
-        String have = profile.build();
-        if (!pack.loaderVersion().isEmpty() && !have.isBlank() && !have.equals(pack.loaderVersion())) {
+        // A server records its loader as "loader 0.16.9" or "version 47.2.0"; a pack gives just the number.
+        String have = profile.build().replaceFirst("^(loader|version) ", "").strip();
+        if (!pack.loaderVersion().isEmpty() && !have.isEmpty() && !have.equals(pack.loaderVersion())) {
             return "The pack was made for " + pack.loaderName() + " " + pack.loaderVersion() + " and this server runs " + have
                     + ". That usually works, but if the server crashes, that is the first thing to try.";
         }
@@ -320,7 +322,13 @@ public final class Modpack {
                 }
             }
         } catch (InterruptedException e) {
+            // Wait for the downloads to let go of their files, so that whoever cancelled can delete the folder.
             pool.shutdownNow();
+            try {
+                pool.awaitTermination(10, TimeUnit.SECONDS);
+            } catch (InterruptedException again) {
+                // Cancelled twice: stop waiting.
+            }
             Thread.currentThread().interrupt();
             throw new InterruptedIOException("Cancelled.");
         } finally {

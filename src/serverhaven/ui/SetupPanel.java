@@ -1,6 +1,8 @@
 package serverhaven.ui;
 
 import serverhaven.core.McVersion;
+import serverhaven.core.Modpack;
+import serverhaven.core.Modrinth;
 import serverhaven.core.MojangApi;
 import serverhaven.core.ServerManager;
 import serverhaven.core.ServerOptions;
@@ -8,6 +10,7 @@ import serverhaven.core.ServerSetup;
 import serverhaven.core.ServerSetup.Step;
 import serverhaven.core.ServerSources;
 import serverhaven.core.ServerType;
+import serverhaven.core.StartingMods;
 
 import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
@@ -48,6 +51,24 @@ public final class SetupPanel extends JPanel {
     private final JLabel versionNote = new ClippedLabel(" ");
     private final JComboBox<ServerSources.Build> buildBox = new JComboBox<>();
     private Form.Row buildRow;
+    /** The modpack and mods for a Forge, Fabric or NeoForge server. */
+    private final StartingModsField modsField = new StartingModsField(new StartingModsField.Host() {
+        @Override
+        public void changed() {
+            if (modsField.pack() == null) {
+                preferredBuild = null;
+            }
+            showPlan();
+        }
+
+        @Override
+        public void packChosen(Modpack.Pack pack) {
+            matchPack(pack);
+        }
+    });
+    private Form.Row modsRow;
+    /** The build a chosen modpack was made for, to be picked in the build list when it is shown. */
+    private String preferredBuild;
     private final ThemedButton retryButton = new ThemedButton("Retry", ThemedButton.Kind.DEFAULT);
     private final OptionsFields options = new OptionsFields();
     private final NameListEditor whitelistNames = new NameListEditor();
@@ -117,11 +138,15 @@ public final class SetupPanel extends JPanel {
         });
         buildBox.addActionListener(e -> {
             if (!filling) {
+                preferredBuild = null;
                 updateBuildNote();
+                modsField.setBuild(chosenBuild());
             }
         });
         options.whitelistCheckBox().addActionListener(e -> whitelistNames.setEnabled(options.whitelistCheckBox().isSelected()));
         whitelistNames.setEnabled(false);
+        options.onRamChange(() -> modsField.setRamMb(options.getRamMb()));
+        modsField.setRamMb(options.getRamMb());
         applyType();
         ensureVersions();
     }
@@ -131,6 +156,24 @@ public final class SetupPanel extends JPanel {
         nameField.setText(suggestName());
         options.showIcon(null);
         suggestPort();
+        modsField.clear();
+    }
+
+    /** Switches the form to the type, Minecraft version and loader a modpack was made for. */
+    private void matchPack(Modpack.Pack pack) {
+        if (!pack.minecraft().isEmpty()) {
+            preferredVersion = pack.minecraft();
+            boolean snapshot = mojangVersions.stream().anyMatch(v -> v.id().equals(pack.minecraft()) && !v.isRelease());
+            if (snapshot) {
+                snapshotBox.setSelected(true);
+            }
+        }
+        preferredBuild = pack.loaderVersion().isEmpty() ? null : pack.loaderVersion();
+        if (type != pack.loader()) {
+            typeSelector.select(pack.loader());
+        } else if (versionsByType.containsKey(type)) {
+            fillVersions();
+        }
     }
 
     /** Brings the suggested port up to date when the form is shown again, unless the user typed a port of their own. */
@@ -183,6 +226,7 @@ public final class SetupPanel extends JPanel {
         versionRow.add(under, BorderLayout.CENTER);
         form.row("Minecraft version", versionRow, null);
         buildRow = form.row(ServerType.PAPER.buildLabel(), buildBox, " ");
+        modsRow = form.row("Mods", modsField, null);
 
         options.addTo(form, false);
         form.row("Players to whitelist", whitelistNames, "Add yourself, or you can't join.");
@@ -241,10 +285,26 @@ public final class SetupPanel extends JPanel {
     private void applyType() {
         typeNote.setText(type.blurb());
         snapshotBox.setVisible(type.offersSnapshots());
+        modsRow.setVisible(Modrinth.supports(type));
+        modsField.setTarget(type, null);
+        showPlan();
+        buildRow.setVisible(type.hasBuildList());
+        if (type.hasBuildList()) {
+            buildRow.setLabel(type.buildLabel());
+        }
+        clearBuilds();
+    }
+
+    /** Numbers the steps that pressing the button will go through. */
+    private void showPlan() {
         int number = 0;
         for (Step step : Step.values()) {
             JLabel row = planRows.get(step);
-            boolean shown = step != Step.INSTALL || type.needsInstall();
+            boolean shown = switch (step) {
+                case INSTALL -> type.needsInstall();
+                case MODS -> Modrinth.supports(type) && !modsField.isEmpty();
+                default -> true;
+            };
             row.setVisible(shown);
             if (shown) {
                 row.setText(++number + ".   " + step.label(type));
@@ -252,11 +312,6 @@ public final class SetupPanel extends JPanel {
         }
         planList.revalidate();
         planList.repaint();
-        buildRow.setVisible(type.hasBuildList());
-        if (type.hasBuildList()) {
-            buildRow.setLabel(type.buildLabel());
-        }
-        clearBuilds();
     }
 
     /** Shows the versions for the chosen type, fetching them first if this is the first time. */
@@ -369,6 +424,7 @@ public final class SetupPanel extends JPanel {
         McVersion v = (McVersion) versionBox.getSelectedItem();
         updateVersionNote();
         options.setMinecraftVersion(v == null ? null : v.id());
+        modsField.setTarget(type, v == null ? null : v.id());
         loadBuilds();
     }
 
@@ -396,6 +452,7 @@ public final class SetupPanel extends JPanel {
         }
         buildBox.setEnabled(false);
         buildRow.setHint(" ");
+        modsField.setBuild("");
         updateCreateEnabled();
     }
 
@@ -455,11 +512,17 @@ public final class SetupPanel extends JPanel {
             if (preferred != null) {
                 buildBox.setSelectedItem(preferred);
             }
+            for (ServerSources.Build b : builds) {
+                if (b.id().equals(preferredBuild)) {
+                    buildBox.setSelectedItem(b);
+                }
+            }
         } finally {
             filling = false;
         }
         buildBox.setEnabled(type.canChooseBuild() && buildBox.getItemCount() > 1);
         updateBuildNote();
+        modsField.setBuild(chosenBuild());
         updateCreateEnabled();
     }
 
@@ -535,10 +598,43 @@ public final class SetupPanel extends JPanel {
             }
         }
 
+        StartingMods mods = StartingMods.NONE;
+        if (Modrinth.supports(type) && !modsField.isEmpty()) {
+            mods = chosenMods();
+            if (mods == null) {
+                return;
+            }
+        }
+
         ServerSetup.Request request = new ServerSetup.Request(
                 manager.dirFor(nameField.getText()), version, type, chosenBuild(), chosen, options.getRamMb(),
-                options.getJavaPath(), names, options.getResourcePack(), options.getPackAddress(), options.getNewIcon());
+                options.getJavaPath(), names, options.getResourcePack(), options.getPackAddress(), options.getNewIcon(), mods);
         onCreate.accept(request);
         resetForm();
+    }
+
+    /** The mods to create the server with, or null if the user has to (or wants to) change something first. */
+    private StartingMods chosenMods() {
+        String problem = modsField.problem();
+        if (problem != null) {
+            Object[] answers = {"Switch to what the pack needs", "Cancel"};
+            int answer = JOptionPane.showOptionDialog(this, problem + "\nRemove the pack, or switch the server to match it.",
+                    "The modpack doesn't fit", JOptionPane.DEFAULT_OPTION, JOptionPane.WARNING_MESSAGE, null, answers, answers[0]);
+            if (answer == 0) {
+                matchPack(modsField.pack());
+            }
+            return null;
+        }
+        List<String> missing = modsField.unavailableTitles();
+        if (!missing.isEmpty()) {
+            Object[] answers = {"Create without " + (missing.size() == 1 ? "it" : "them"), "Cancel"};
+            int answer = JOptionPane.showOptionDialog(this,
+                    "No version for this server: " + String.join(", ", missing) + ".", "Some mods aren't available",
+                    JOptionPane.DEFAULT_OPTION, JOptionPane.WARNING_MESSAGE, null, answers, answers[1]);
+            if (answer != 0) {
+                return null;
+            }
+        }
+        return modsField.selection();
     }
 }

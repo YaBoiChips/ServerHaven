@@ -440,6 +440,11 @@ public final class OptionsFields {
         ram.setValue(Math.max(ram.getMinimum(), Math.min(ram.getMaximum(), mb / RAM_STEP_MB)));
     }
 
+    /** Runs {@code action} whenever the memory slider moves. */
+    void onRamChange(Runnable action) {
+        ram.addChangeListener(e -> action.run());
+    }
+
     /** Sets the port box, e.g. to a free one for a new server. */
     public void setPort(int value) {
         port.setValue(value);
