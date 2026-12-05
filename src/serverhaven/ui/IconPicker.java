@@ -23,7 +23,7 @@ final class IconPicker extends JPanel {
     private static Path lastFolder;
 
     private final Runnable onChange;
-    private final IconPreview preview = new IconPreview(ServerIcon.SIZE);
+    private final IconPreview preview = new IconPreview(UiScale.scale(ServerIcon.SIZE));
     private final ThemedButton choose = smallButton("Choose image...");
     private final ThemedButton crop = smallButton("Crop...");
     private final ThemedButton remove = smallButton("Remove");
@@ -43,12 +43,12 @@ final class IconPicker extends JPanel {
         buttons.setOpaque(false);
         buttons.setLayout(new BoxLayout(buttons, BoxLayout.Y_AXIS));
         buttons.add(buttonRow(choose));
-        buttons.add(Box.createVerticalStrut(6));
+        buttons.add(Box.createVerticalStrut(UiScale.scale(6)));
         buttons.add(buttonRow(crop, remove));
         preview.setAlignmentY(CENTER_ALIGNMENT);
         buttons.setAlignmentY(CENTER_ALIGNMENT);
         add(preview);
-        add(Box.createHorizontalStrut(12));
+        add(Box.createHorizontalStrut(UiScale.scale(12)));
         add(buttons);
         add(Box.createHorizontalGlue());
 
@@ -197,7 +197,7 @@ final class IconPicker extends JPanel {
         row.setLayout(new BoxLayout(row, BoxLayout.X_AXIS));
         for (int i = 0; i < buttons.length; i++) {
             if (i > 0) {
-                row.add(Box.createHorizontalStrut(6));
+                row.add(Box.createHorizontalStrut(UiScale.scale(6)));
             }
             row.add(buttons[i]);
         }
@@ -208,7 +208,7 @@ final class IconPicker extends JPanel {
 
     private static ThemedButton smallButton(String text) {
         ThemedButton b = new ThemedButton(text, ThemedButton.Kind.DEFAULT);
-        b.setBorder(BorderFactory.createEmptyBorder(6, 10, 6, 10));
+        b.setBorder(BorderFactory.createEmptyBorder(UiScale.scale(6), UiScale.scale(10), UiScale.scale(6), UiScale.scale(10)));
         return b;
     }
 }

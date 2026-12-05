@@ -78,8 +78,8 @@ final class UpdateServerDialog {
     /** What the review page lets the user decide: a box per add-on (keyed as {@link AddonCheck.Item#key}), and the backup. */
     record Review(JPanel panel, Map<String, JCheckBox> boxes, JCheckBox backup) {}
 
-    private static final int WIDTH = 760;
-    private static final int ROW_HEIGHT = 58;
+    private static final int WIDTH = UiScale.scale(760);
+    private static final int ROW_HEIGHT = UiScale.scale(58);
 
     private final Window owner;
     private final ServerInstance server;
@@ -121,13 +121,13 @@ final class UpdateServerDialog {
 
         JPanel root = new JPanel(new BorderLayout());
         root.setBackground(Theme.CARD);
-        root.setBorder(BorderFactory.createEmptyBorder(22, 24, 18, 24));
+        root.setBorder(BorderFactory.createEmptyBorder(UiScale.scale(22), UiScale.scale(24), UiScale.scale(18), UiScale.scale(24)));
         root.add(stage, BorderLayout.CENTER);
         dialog.setContentPane(root);
         dialog.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
         dialog.getRootPane().registerKeyboardAction(e -> dialog.dispose(), KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0),
                 JComponent.WHEN_IN_FOCUSED_WINDOW);
-        dialog.setPreferredSize(new Dimension(WIDTH + 48, 640));
+        dialog.setPreferredSize(new Dimension(WIDTH + UiScale.scale(48), UiScale.scale(640)));
         dialog.pack();
         dialog.setResizable(false);
         dialog.setLocationRelativeTo(owner);
@@ -181,7 +181,7 @@ final class UpdateServerDialog {
         pick.setOpaque(false);
         java.awt.GridBagConstraints c = new java.awt.GridBagConstraints();
         c.anchor = java.awt.GridBagConstraints.WEST;
-        c.insets = new java.awt.Insets(4, 0, 4, 10);
+        c.insets = UiScale.insets(4, 0, 4, 10);
         c.gridx = 0;
         c.gridy = 0;
         pick.add(versionLabel, c);
@@ -206,7 +206,7 @@ final class UpdateServerDialog {
         retry.addActionListener(e -> loadVersions());
         ThemedButton cancel = new ThemedButton("Cancel", ThemedButton.Kind.DEFAULT);
         cancel.addActionListener(e -> dialog.dispose());
-        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, UiScale.scale(8), 0));
         buttons.setOpaque(false);
         buttons.add(retry);
         buttons.add(cancel);
@@ -222,7 +222,7 @@ final class UpdateServerDialog {
         addRow(top, loading, 18);
         addRow(top, bullets, 0);
 
-        JPanel page = new JPanel(new BorderLayout(0, 18));
+        JPanel page = new JPanel(new BorderLayout(0, UiScale.scale(18)));
         page.setOpaque(false);
         page.add(top, BorderLayout.NORTH);
         page.add(buttons, BorderLayout.SOUTH);
@@ -347,7 +347,7 @@ final class UpdateServerDialog {
             return;
         }
         if (!result.ok()) {
-            JOptionPane.showMessageDialog(dialog, "<html><body style='width: 400px'>" + escape(String.valueOf(result.failure().getMessage()))
+            JOptionPane.showMessageDialog(dialog, "<html><body style='width: " + UiScale.scale(400) + "px'>" + escape(String.valueOf(result.failure().getMessage()))
                     + "</body></html>", "Couldn't check", JOptionPane.WARNING_MESSAGE);
             return;
         }
@@ -370,12 +370,12 @@ final class UpdateServerDialog {
         }
         update.setText(plan.sameVersion() && !plan.softwareChanges() ? "Update add-ons" : "Update the server");
         update.addActionListener(e -> apply());
-        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, UiScale.scale(8), 0));
         buttons.setOpaque(false);
         buttons.add(back);
         buttons.add(cancel);
         buttons.add(update);
-        JPanel page = new JPanel(new BorderLayout(0, 14));
+        JPanel page = new JPanel(new BorderLayout(0, UiScale.scale(14)));
         page.setOpaque(false);
         page.add(review.panel(), BorderLayout.CENTER);
         page.add(buttons, BorderLayout.SOUTH);
@@ -489,7 +489,7 @@ final class UpdateServerDialog {
         addRow(head, sub, 10);
         addRow(head, summary, 10);
 
-        JPanel panel = new JPanel(new BorderLayout(0, 10));
+        JPanel panel = new JPanel(new BorderLayout(0, UiScale.scale(10)));
         panel.setOpaque(false);
         panel.add(head, BorderLayout.NORTH);
         panel.add(scroll, BorderLayout.CENTER);
@@ -501,34 +501,36 @@ final class UpdateServerDialog {
         JPanel p = new JPanel();
         p.setOpaque(false);
         p.setLayout(new BoxLayout(p, BoxLayout.Y_AXIS));
-        p.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.BORDER),
-                BorderFactory.createEmptyBorder(10, 12, 8, 12)));
+        p.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(0, 0, UiScale.scale(1), 0, Theme.BORDER),
+                BorderFactory.createEmptyBorder(UiScale.scale(10), UiScale.scale(12), UiScale.scale(8), UiScale.scale(12))));
         JLabel t = new JLabel(title);
         t.setForeground(color);
-        t.setFont(t.getFont().deriveFont(java.awt.Font.BOLD, 13f));
-        JLabel c = text(caption, Theme.MUTED, 11.5f, WIDTH - 80);
+        t.setFont(t.getFont().deriveFont(java.awt.Font.BOLD, UiScale.scale(13f)));
+        JLabel c = text(caption, Theme.MUTED, 11.5f, WIDTH - UiScale.scale(80));
         addRow(p, t, 2);
         addRow(p, c, 0);
         p.setAlignmentX(Component.LEFT_ALIGNMENT);
-        p.setMaximumSize(new Dimension(Integer.MAX_VALUE, p.getPreferredSize().height + 6));
+        p.setMaximumSize(new Dimension(Integer.MAX_VALUE, p.getPreferredSize().height + UiScale.scale(6)));
         return p;
     }
 
     private static JComponent noteRow(String note) {
-        JLabel l = text(escape(note), Theme.MUTED, 11.5f, WIDTH - 80);
-        l.setBorder(BorderFactory.createEmptyBorder(8, 12, 8, 12));
+        JLabel l = text(escape(note), Theme.MUTED, 11.5f, WIDTH - UiScale.scale(80));
+        l.setBorder(BorderFactory.createEmptyBorder(UiScale.scale(8), UiScale.scale(12), UiScale.scale(8), UiScale.scale(12)));
         l.setAlignmentX(Component.LEFT_ALIGNMENT);
-        l.setMaximumSize(new Dimension(Integer.MAX_VALUE, l.getPreferredSize().height + 4));
+        l.setMaximumSize(new Dimension(Integer.MAX_VALUE, l.getPreferredSize().height + UiScale.scale(4)));
         return l;
     }
 
     /** One mod, plugin or data pack: its name and versions, what would happen to it, and its box. */
     private static JComponent addonRow(AddonCheck.Item item, JCheckBox box, ServerUpgrade.Plan plan) {
-        JPanel row = new JPanel(new BorderLayout(12, 0));
+        JPanel row = new JPanel(new BorderLayout(UiScale.scale(12), 0));
         row.setOpaque(false);
-        row.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.BORDER),
-                BorderFactory.createEmptyBorder(6, 12, 6, 10)));
-        row.setPreferredSize(new Dimension(10, ROW_HEIGHT));
+        row.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(0, 0, UiScale.scale(1), 0, Theme.BORDER),
+                BorderFactory.createEmptyBorder(UiScale.scale(6), UiScale.scale(12), UiScale.scale(6), UiScale.scale(10))));
+        row.setPreferredSize(new Dimension(UiScale.scale(10), ROW_HEIGHT));
         row.setMinimumSize(new Dimension(0, ROW_HEIGHT));
         row.setMaximumSize(new Dimension(Integer.MAX_VALUE, ROW_HEIGHT));
         row.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -541,10 +543,10 @@ final class UpdateServerDialog {
                 + "</span></span></html>");
         JLabel sub = new ClippedLabel(item.detail());
         sub.setForeground(Theme.MUTED);
-        sub.setFont(sub.getFont().deriveFont(11.5f));
-        sub.setToolTipText("<html><body style='width: 380px'>" + escape(item.detail()) + "<br>" + escape(item.fileName()) + "</body></html>");
+        sub.setFont(sub.getFont().deriveFont(UiScale.scale(11.5f)));
+        sub.setToolTipText("<html><body style='width: " + UiScale.scale(380) + "px'>" + escape(item.detail()) + "<br>" + escape(item.fileName()) + "</body></html>");
         title.setToolTipText(sub.getToolTipText());
-        JPanel text = new JPanel(new java.awt.GridLayout(0, 1, 0, 3));
+        JPanel text = new JPanel(new java.awt.GridLayout(0, 1, 0, UiScale.scale(3)));
         text.setOpaque(false);
         text.add(title);
         text.add(sub);
@@ -558,12 +560,12 @@ final class UpdateServerDialog {
             open.setToolTipText(item.page());
             open.addActionListener(e -> Links.open(row, item.page()));
             east.add(open);
-            east.add(Box.createHorizontalStrut(10));
+            east.add(Box.createHorizontalStrut(UiScale.scale(10)));
         }
         if (box != null) {
             box.setOpaque(false);
             box.setForeground(Theme.TEXT);
-            Dimension d = new Dimension(86, 28);
+            Dimension d = UiScale.dim(86, 28);
             box.setPreferredSize(d);
             box.setMinimumSize(d);
             box.setMaximumSize(d);
@@ -577,7 +579,7 @@ final class UpdateServerDialog {
                 case UPDATE -> "";
             }, JLabel.RIGHT);
             tag.setForeground(item.status() == AddonCheck.Status.COMPATIBLE ? Theme.OK : Theme.MUTED);
-            tag.setFont(tag.getFont().deriveFont(11.5f));
+            tag.setFont(tag.getFont().deriveFont(UiScale.scale(11.5f)));
             east.add(tag);
         }
         JPanel centered = new JPanel(new java.awt.GridBagLayout());
@@ -623,7 +625,7 @@ final class UpdateServerDialog {
         }
         if (!result.ok()) {
             String message = String.valueOf(result.failure().getMessage());
-            JOptionPane.showMessageDialog(dialog, "<html><body style='width: 420px'>" + escape(message)
+            JOptionPane.showMessageDialog(dialog, "<html><body style='width: " + UiScale.scale(420) + "px'>" + escape(message)
                     + (softwareMoved ? "<br><br>The server software was already updated to " + escape(server.profile().version())
                     + ", but updating the mods, plugins and data packs didn't finish." : "<br><br>The server was not changed.")
                     + "</body></html>", "Couldn't update the server", JOptionPane.ERROR_MESSAGE);
@@ -659,7 +661,7 @@ final class UpdateServerDialog {
             }
         }
         if (r.backup() != null) {
-            JPanel line = new JPanel(new BorderLayout(8, 0));
+            JPanel line = new JPanel(new BorderLayout(UiScale.scale(8), 0));
             line.setOpaque(false);
             line.add(pathLine("A copy of the world is in " + r.backup() + "."), BorderLayout.CENTER);
             ThemedButton show = new ThemedButton("Show", ThemedButton.Kind.DEFAULT);
@@ -689,14 +691,14 @@ final class UpdateServerDialog {
         if (!failed.isEmpty()) {
             addRow(body, text("<span style='color:#e0a93a'><b>These didn't work:</b></span>", Theme.TEXT, 12.5f), 2);
             failed.forEach((title, why) -> addRow(body, text(escape(title) + ": " + escape(why), Theme.MUTED, 12f), 2));
-            addRow(body, Box.createVerticalStrut(4), 0);
+            addRow(body, Box.createVerticalStrut(UiScale.scale(4)), 0);
         }
         List<AddonCheck.Item> byHand = plan.addons().withStatus(AddonCheck.Status.MANUAL);
         if (!byHand.isEmpty()) {
             addRow(body, text("<b>Get these from their page yourself.</b> Their authors don't let other apps download them. Put the file in "
                     + "the folder, then press Refresh on its tab.", Theme.TEXT, 12.5f), 4);
             for (AddonCheck.Item item : byHand) {
-                JPanel line = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 2));
+                JPanel line = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, UiScale.scale(2)));
                 line.setOpaque(false);
                 JLabel name = new JLabel(item.title() + "  ");
                 name.setForeground(Theme.TEXT);
@@ -706,10 +708,10 @@ final class UpdateServerDialog {
                 line.add(open);
                 addRow(body, line, 0);
             }
-            addRow(body, Box.createVerticalStrut(8), 0);
+            addRow(body, Box.createVerticalStrut(UiScale.scale(8)), 0);
         }
         for (ModInstaller.Manual m : concat(r.addons().manual(), r.dataPacks().manual())) {
-            JPanel line = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 2));
+            JPanel line = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, UiScale.scale(2)));
             line.setOpaque(false);
             JLabel name = new JLabel(m.title() + "  ");
             name.setForeground(Theme.TEXT);
@@ -725,7 +727,7 @@ final class UpdateServerDialog {
 
         ThemedButton close = new ThemedButton("Close", ThemedButton.Kind.PRIMARY);
         close.addActionListener(e -> dialog.dispose());
-        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, UiScale.scale(8), 0));
         buttons.setOpaque(false);
         buttons.add(close);
         JScrollPane scroll = new JScrollPane(column);
@@ -733,7 +735,7 @@ final class UpdateServerDialog {
         scroll.setOpaque(false);
         scroll.getViewport().setOpaque(false);
         scroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
-        JPanel page = new JPanel(new BorderLayout(0, 14));
+        JPanel page = new JPanel(new BorderLayout(0, UiScale.scale(14)));
         page.setOpaque(false);
         page.add(scroll, BorderLayout.CENTER);
         page.add(buttons, BorderLayout.SOUTH);
@@ -752,19 +754,19 @@ final class UpdateServerDialog {
         ((JComponent) c).setAlignmentX(Component.LEFT_ALIGNMENT);
         panel.add(c);
         if (gapAfter > 0) {
-            panel.add(Box.createVerticalStrut(gapAfter));
+            panel.add(Box.createVerticalStrut(UiScale.scale(gapAfter)));
         }
     }
 
     private static JLabel text(String html, Color color, float size) {
-        return text(html, color, size, WIDTH - 60);
+        return text(html, color, size, WIDTH - UiScale.scale(60));
     }
 
     /** A line that can't wrap, such as a path: it is cut short with the whole of it in the tooltip, never wider than the window. */
     private static JComponent pathLine(String message) {
         JLabel label = new ClippedLabel(message);
         label.setForeground(Theme.MUTED);
-        label.setFont(label.getFont().deriveFont(12f));
+        label.setFont(label.getFont().deriveFont(UiScale.scale(12f)));
         JPanel line = new JPanel(new BorderLayout());
         line.setOpaque(false);
         line.add(label, BorderLayout.CENTER);
@@ -806,11 +808,13 @@ final class UpdateServerDialog {
     }
 
     private static JLabel text(String html, Color color, float size, int width) {
-        // A table's width is used as it is. A CSS width on the body is scaled by the screen, and wraps the text wider than the window.
+        // A table's width is used as it is (unlike a CSS width on the body, which the screen scales on its own and
+        // would wrap the text wider than the window). So width has to come in already scaled - every caller above
+        // passes one built from the already-scaled WIDTH constant.
         JLabel l = new JLabel("<html><table width='" + width + "' cellpadding='0' cellspacing='0' border='0'><tr><td>" + html
                 + "</td></tr></table></html>");
         l.setForeground(color);
-        l.setFont(l.getFont().deriveFont(size));
+        l.setFont(l.getFont().deriveFont(UiScale.scale(size)));
         return l;
     }
 

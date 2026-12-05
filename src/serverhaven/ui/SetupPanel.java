@@ -97,11 +97,11 @@ public final class SetupPanel extends JPanel {
 
     /** {@code onCreate} gets the request for the server to build; it starts the setup before it returns. */
     public SetupPanel(ServerManager manager, Consumer<ServerSetup.Request> onCreate) {
-        super(new BorderLayout(0, 18));
+        super(new BorderLayout(0, UiScale.scale(18)));
         this.manager = manager;
         this.onCreate = onCreate;
         setOpaque(false);
-        setBorder(BorderFactory.createEmptyBorder(24, 28, 24, 28));
+        setBorder(BorderFactory.createEmptyBorder(UiScale.scale(24), UiScale.scale(28), UiScale.scale(24), UiScale.scale(28)));
 
         add(buildHeader(), BorderLayout.NORTH);
 
@@ -113,7 +113,7 @@ public final class SetupPanel extends JPanel {
         gc.gridy = 0;
         gc.gridx = 0;
         gc.weightx = 0.6;
-        gc.insets = new java.awt.Insets(0, 0, 0, 16);
+        gc.insets = new java.awt.Insets(0, 0, 0, UiScale.scale(16));
         columns.add(buildFormCard(), gc);
         gc.gridx = 1;
         gc.weightx = 0.4;
@@ -192,7 +192,7 @@ public final class SetupPanel extends JPanel {
         JLabel title = Theme.heading("Create a new server", 24);
         JLabel sub = new JLabel("Choose your settings. Server Haven downloads the server, generates its files, applies your settings and starts it.");
         sub.setForeground(Theme.MUTED);
-        JPanel p = new JPanel(new BorderLayout(0, 4));
+        JPanel p = new JPanel(new BorderLayout(0, UiScale.scale(4)));
         p.setOpaque(false);
         p.add(title, BorderLayout.NORTH);
         p.add(sub, BorderLayout.CENTER);
@@ -203,23 +203,23 @@ public final class SetupPanel extends JPanel {
         Form form = new Form();
         form.row("Server name", nameField, "Also the folder name.");
 
-        JPanel typeRow = new JPanel(new BorderLayout(0, 6));
+        JPanel typeRow = new JPanel(new BorderLayout(0, UiScale.scale(6)));
         typeRow.setOpaque(false);
         typeRow.add(typeSelector, BorderLayout.NORTH);
         typeRow.add(typeNote, BorderLayout.CENTER);
         form.row("Server type", typeRow, null);
 
         snapshotBox.setOpaque(false);
-        versionNote.setFont(versionNote.getFont().deriveFont(11.5f));
+        versionNote.setFont(versionNote.getFont().deriveFont(UiScale.scale(11.5f)));
         versionNote.setForeground(Theme.MUTED);
-        JPanel options2 = new JPanel(new BorderLayout(8, 0));
+        JPanel options2 = new JPanel(new BorderLayout(UiScale.scale(8), 0));
         options2.setOpaque(false);
         options2.add(snapshotBox, BorderLayout.WEST);
         options2.add(retryButton, BorderLayout.EAST);
-        JPanel versionRow = new JPanel(new BorderLayout(0, 4));
+        JPanel versionRow = new JPanel(new BorderLayout(0, UiScale.scale(4)));
         versionRow.setOpaque(false);
         versionRow.add(versionBox, BorderLayout.NORTH);
-        JPanel under = new JPanel(new BorderLayout(0, 2));
+        JPanel under = new JPanel(new BorderLayout(0, UiScale.scale(2)));
         under.setOpaque(false);
         under.add(options2, BorderLayout.NORTH);
         under.add(versionNote, BorderLayout.SOUTH);
@@ -238,10 +238,10 @@ public final class SetupPanel extends JPanel {
         nameField.setColumns(18);
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         actions.setOpaque(false);
-        createButton.setFont(createButton.getFont().deriveFont(Font.BOLD, 14f));
+        createButton.setFont(createButton.getFont().deriveFont(Font.BOLD, UiScale.scale(14f)));
         actions.add(createButton);
 
-        Card card = new Card(new BorderLayout(0, 14));
+        Card card = new Card(new BorderLayout(0, UiScale.scale(14)));
         card.add(scroll, BorderLayout.CENTER);
         card.add(actions, BorderLayout.SOUTH);
         return card;
@@ -254,17 +254,17 @@ public final class SetupPanel extends JPanel {
         for (Step step : Step.values()) {
             JLabel row = new JLabel();
             row.setForeground(Theme.TEXT);
-            row.setBorder(BorderFactory.createEmptyBorder(0, 0, 9, 0));
+            row.setBorder(BorderFactory.createEmptyBorder(0, 0, UiScale.scale(9), 0));
             row.setAlignmentX(Component.LEFT_ALIGNMENT);
             planRows.put(step, row);
             planList.add(row);
         }
 
-        JLabel note = new JLabel("<html><body style='width: 240px'>Each server is built in a tab of its own under "
+        JLabel note = new JLabel("<html><body style='width: " + UiScale.scale(240) + "px'>Each server is built in a tab of its own under "
                 + "<b>Servers</b>, so you can fill in this form again and create another one straight away.</body></html>");
         note.setForeground(Theme.MUTED);
 
-        JPanel top = new JPanel(new BorderLayout(0, 14));
+        JPanel top = new JPanel(new BorderLayout(0, UiScale.scale(14)));
         top.setOpaque(false);
         top.add(Theme.heading("What happens next", 17), BorderLayout.NORTH);
         top.add(planList, BorderLayout.CENTER);

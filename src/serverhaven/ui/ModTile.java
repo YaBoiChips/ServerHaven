@@ -76,7 +76,7 @@ final class ModTile extends JComponent {
     }
 
     private int corner() {
-        return Math.max(6, size / 5);
+        return Math.max(UiScale.scale(6), size / 5);
     }
 
     /** The picture fitted into the square and clipped to rounded corners, made once per picture. */

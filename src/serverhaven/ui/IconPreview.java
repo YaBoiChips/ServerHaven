@@ -14,7 +14,8 @@ import java.awt.image.BufferedImage;
 
 /** A square box showing a picture on a chequered backdrop, so clear areas can be seen. */
 final class IconPreview extends JComponent {
-    private static final int PAD = 4;
+    private static final int PAD = UiScale.scale(4);
+    private static final int RADIUS = UiScale.scale(10);
     private static final Color LIGHT = new Color(0x2f343c);
     private static final Color DARK = new Color(0x242830);
 
@@ -55,20 +56,20 @@ final class IconPreview extends JComponent {
         g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
         g2.setColor(Theme.FIELD);
-        g2.fillRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 10, 10);
+        g2.fillRoundRect(0, 0, getWidth() - 1, getHeight() - 1, RADIUS, RADIUS);
         if (image != null) {
             paintPicture(g2);
         } else {
             paintEmpty(g2);
         }
         g2.setColor(Theme.BORDER);
-        g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 10, 10);
+        g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, RADIUS, RADIUS);
         g2.dispose();
     }
 
     private void paintPicture(Graphics2D g2) {
         Graphics2D inner = (Graphics2D) g2.create(PAD, PAD, side, side);
-        int tile = Math.max(4, side / 8);
+        int tile = Math.max(UiScale.scale(4), side / 8);
         for (int y = 0; y * tile < side; y++) {
             for (int x = 0; x * tile < side; x++) {
                 inner.setColor((x + y) % 2 == 0 ? LIGHT : DARK);
@@ -87,10 +88,15 @@ final class IconPreview extends JComponent {
 
     private void paintEmpty(Graphics2D g2) {
         g2.setColor(Theme.BORDER);
-        g2.setStroke(new BasicStroke(1f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 10f, new float[] {3f, 3f}, 0f));
-        g2.drawRoundRect(PAD + 2, PAD + 2, side - 5, side - 5, 8, 8);
+        float dash = UiScale.scale(3f);
+        g2.setStroke(new BasicStroke(UiScale.scale(1f), BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER,
+                UiScale.scale(10f), new float[] {dash, dash}, 0f));
+        int inset = UiScale.scale(2);
+        int shrink = UiScale.scale(5);
+        int radius = UiScale.scale(8);
+        g2.drawRoundRect(PAD + inset, PAD + inset, side - shrink, side - shrink, radius, radius);
         g2.setColor(Theme.MUTED);
-        g2.setFont(getFont().deriveFont(Math.max(11f, side / 6f)));
+        g2.setFont(getFont().deriveFont(Math.max(UiScale.scale(11f), side / 6f)));
         FontMetrics metrics = g2.getFontMetrics();
         String text = "No icon";
         g2.drawString(text, (getWidth() - metrics.stringWidth(text)) / 2,

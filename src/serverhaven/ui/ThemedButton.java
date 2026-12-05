@@ -22,7 +22,7 @@ public final class ThemedButton extends JButton {
         setFocusPainted(false);
         setOpaque(false);
         setForeground(Color.WHITE);
-        setBorder(BorderFactory.createEmptyBorder(7, 16, 7, 16));
+        setBorder(BorderFactory.createEmptyBorder(UiScale.scale(7), UiScale.scale(16), UiScale.scale(7), UiScale.scale(16)));
         setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
     }
 
@@ -53,7 +53,8 @@ public final class ThemedButton extends JButton {
             fill = base;
         }
         g2.setColor(fill);
-        g2.fillRoundRect(0, 0, getWidth(), getHeight(), 8, 8);
+        int radius = UiScale.scale(8);
+        g2.fillRoundRect(0, 0, getWidth(), getHeight(), radius, radius);
         g2.dispose();
         super.paintComponent(g);
     }

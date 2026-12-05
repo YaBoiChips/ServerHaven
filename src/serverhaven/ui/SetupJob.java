@@ -78,13 +78,13 @@ final class SetupJob extends JPanel {
     private ServerInstance.Listener logListener;
 
     SetupJob(ServerManager manager, ServerSetup.Request request, Host host) {
-        super(new BorderLayout(0, 18));
+        super(new BorderLayout(0, UiScale.scale(18)));
         this.manager = manager;
         this.request = request;
         this.host = host;
         this.name = request.dir().getFileName().toString();
         setOpaque(false);
-        setBorder(BorderFactory.createEmptyBorder(24, 28, 24, 28));
+        setBorder(BorderFactory.createEmptyBorder(UiScale.scale(24), UiScale.scale(28), UiScale.scale(24), UiScale.scale(28)));
 
         add(buildHeader(), BorderLayout.NORTH);
         add(buildCard(), BorderLayout.CENTER);
@@ -147,8 +147,8 @@ final class SetupJob extends JPanel {
         JLabel subtitle = new ClippedLabel(typeAndVersion() + "   |   " + ram() + "   |   " + request.dir());
         subtitle.setForeground(Theme.MUTED);
         status.setForeground(Theme.TEXT);
-        status.setIconTextGap(8);
-        JPanel p = new JPanel(new BorderLayout(0, 4));
+        status.setIconTextGap(UiScale.scale(8));
+        JPanel p = new JPanel(new BorderLayout(0, UiScale.scale(4)));
         p.setOpaque(false);
         p.add(title, BorderLayout.NORTH);
         p.add(subtitle, BorderLayout.CENTER);
@@ -177,29 +177,29 @@ final class SetupJob extends JPanel {
         }
 
         bar.setStringPainted(false);
-        bar.setPreferredSize(new Dimension(10, 14));
+        bar.setPreferredSize(UiScale.dim(10, 14));
 
         log.setEditable(false);
         log.setLineWrap(true);
         log.setWrapStyleWord(true);
-        log.setFont(Theme.MONO.deriveFont(11.5f));
-        log.setMargin(new java.awt.Insets(6, 8, 6, 8));
+        log.setFont(Theme.MONO.deriveFont(UiScale.scale(11.5f)));
+        log.setMargin(UiScale.insets(6, 8, 6, 8));
         JScrollPane logScroll = new JScrollPane(log);
         logScroll.setBorder(BorderFactory.createLineBorder(Theme.BORDER));
 
-        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, UiScale.scale(8), 0));
         buttons.setOpaque(false);
         buttons.add(retryButton);
         buttons.add(dismissButton);
         buttons.add(cancelButton);
 
-        JPanel top = new JPanel(new BorderLayout(0, 12));
+        JPanel top = new JPanel(new BorderLayout(0, UiScale.scale(12)));
         top.setOpaque(false);
         top.add(Theme.heading("Processes", 17), BorderLayout.NORTH);
         top.add(stepList, BorderLayout.CENTER);
         top.add(bar, BorderLayout.SOUTH);
 
-        Card card = new Card(new BorderLayout(0, 12));
+        Card card = new Card(new BorderLayout(0, UiScale.scale(12)));
         card.add(top, BorderLayout.NORTH);
         card.add(logScroll, BorderLayout.CENTER);
         card.add(buttons, BorderLayout.SOUTH);
@@ -304,7 +304,7 @@ final class SetupJob extends JPanel {
         cancelButton.setText(running ? "Cancel" : "Cancelling...");
         retryButton.setVisible(phase == Phase.FAILED);
         dismissButton.setVisible(phase == Phase.FAILED);
-        status.setIcon(Icons.dot(phase == Phase.FAILED ? Theme.DANGER : Theme.WARN, 11));
+        status.setIcon(Icons.dot(phase == Phase.FAILED ? Theme.DANGER : Theme.WARN, UiScale.scale(11)));
         status.setText(switch (phase) {
             case RUNNING -> "Setting up...  this tab becomes the server's page when it is ready";
             case CANCELLING -> "Cancelling...  deleting what was built";

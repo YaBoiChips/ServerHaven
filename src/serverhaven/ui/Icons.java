@@ -85,7 +85,7 @@ public final class Icons {
 
     /** The pending / running / done / failed marker beside each setup step. */
     public static final class StepIcon implements Icon {
-        private static final int SIZE = 18;
+        private static final int SIZE = UiScale.scale(18);
         private ServerSetup.Status status = ServerSetup.Status.PENDING;
 
         public void setStatus(ServerSetup.Status status) {
@@ -96,9 +96,11 @@ public final class Icons {
         public void paintIcon(Component c, Graphics g, int x, int y) {
             Graphics2D g2 = (Graphics2D) g.create();
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            g2.setStroke(new BasicStroke(2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-            int d = SIZE - 2;
-            g2.translate(x + 1, y + 1);
+            g2.setStroke(new BasicStroke(UiScale.scale(2f), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            int d = SIZE - UiScale.scale(2);
+            g2.translate(x + UiScale.scale(1), y + UiScale.scale(1));
+            // The mark coordinates below are drawn to the same 16x16 grid regardless of d, then scaled to fit it.
+            double s = d / 16.0;
             switch (status) {
                 case PENDING -> {
                     g2.setColor(new Color(0x5a5e66));
@@ -115,23 +117,27 @@ public final class Icons {
                     g2.setColor(Theme.ACCENT);
                     g2.fillOval(0, 0, d, d);
                     g2.setColor(Color.WHITE);
-                    g2.drawLine(5, 9, 8, 12);
-                    g2.drawLine(8, 12, 13, 6);
+                    g2.drawLine(mark(5, s), mark(9, s), mark(8, s), mark(12, s));
+                    g2.drawLine(mark(8, s), mark(12, s), mark(13, s), mark(6, s));
                 }
                 case FAILED -> {
                     g2.setColor(Theme.DANGER);
                     g2.fillOval(0, 0, d, d);
                     g2.setColor(Color.WHITE);
-                    g2.drawLine(6, 6, 12, 12);
-                    g2.drawLine(12, 6, 6, 12);
+                    g2.drawLine(mark(6, s), mark(6, s), mark(12, s), mark(12, s));
+                    g2.drawLine(mark(12, s), mark(6, s), mark(6, s), mark(12, s));
                 }
                 case SKIPPED -> {
                     g2.setColor(new Color(0x5a5e66));
                     g2.drawOval(0, 0, d, d);
-                    g2.drawLine(5, 9, 13, 9);
+                    g2.drawLine(mark(5, s), mark(9, s), mark(13, s), mark(9, s));
                 }
             }
             g2.dispose();
+        }
+
+        private static int mark(int coord, double s) {
+            return Math.round((float) (coord * s));
         }
 
         @Override

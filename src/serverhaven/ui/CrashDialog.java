@@ -53,51 +53,51 @@ final class CrashDialog {
         body.setOpaque(false);
 
         JLabel title = Theme.heading("\"" + server.name() + "\" crashed", 19);
-        JLabel cause = new JLabel("<html><body style='width: 520px'>The " + noun + (a.culprits().size() > 1 ? "s" : "") + " most likely to blame: <b>"
+        JLabel cause = new JLabel("<html><body style='width: " + UiScale.scale(520) + "px'>The " + noun + (a.culprits().size() > 1 ? "s" : "") + " most likely to blame: <b>"
                 + escape(names) + "</b></body></html>");
         cause.setForeground(Theme.TEXT);
-        add(body, title, 4);
-        add(body, cause, 12);
+        add(body, title, UiScale.scale(4));
+        add(body, cause, UiScale.scale(12));
 
         for (CrashAnalyzer.Culprit c : a.culprits()) {
-            JLabel l = new JLabel("<html><body style='width: 520px'><b>" + escape(c.name()) + (c.version().isEmpty() ? "" : " " + escape(c.version()))
+            JLabel l = new JLabel("<html><body style='width: " + UiScale.scale(520) + "px'><b>" + escape(c.name()) + (c.version().isEmpty() ? "" : " " + escape(c.version()))
                     + "</b><br><span style='color:#8a929e'>" + escape(c.why()) + "</span></body></html>");
             l.setForeground(Theme.TEXT);
-            add(body, l, 8);
+            add(body, l, UiScale.scale(8));
         }
-        add(body, Box.createVerticalStrut(4), 0);
+        add(body, Box.createVerticalStrut(UiScale.scale(4)), 0);
 
         JLabel what = Theme.heading("What to do", 14);
-        add(body, what, 6);
-        JLabel advice = new JLabel("<html><body style='width: 520px'>" + escape(a.advice()) + "</body></html>");
+        add(body, what, UiScale.scale(6));
+        JLabel advice = new JLabel("<html><body style='width: " + UiScale.scale(520) + "px'>" + escape(a.advice()) + "</body></html>");
         advice.setForeground(Theme.TEXT);
-        add(body, advice, 10);
+        add(body, advice, UiScale.scale(10));
 
         JDialog dialog = new JDialog(owner == null ? null : SwingUtilities.getWindowAncestor(owner), server.name() + " crashed");
         List<ThemedButton> optionButtons = new ArrayList<>();
         for (CrashAnalyzer.Fix fix : a.options()) {
             JPanel row = optionRow(fix, fix == a.recommended(), a, server, actions, dialog, noun, optionButtons);
             if (row != null) {
-                add(body, row, 6);
+                add(body, row, UiScale.scale(6));
             }
         }
 
         if (!a.evidence().isEmpty()) {
             JTextArea evidence = new JTextArea(String.join("\n", a.evidence()));
             evidence.setEditable(false);
-            evidence.setFont(Theme.MONO.deriveFont(11.5f));
+            evidence.setFont(Theme.MONO.deriveFont(UiScale.scale(11.5f)));
             evidence.setBackground(Theme.FIELD);
             evidence.setForeground(Theme.MUTED);
             evidence.setLineWrap(true);
             evidence.setWrapStyleWord(true);
-            evidence.setBorder(BorderFactory.createEmptyBorder(6, 8, 6, 8));
+            evidence.setBorder(BorderFactory.createEmptyBorder(UiScale.scale(6), UiScale.scale(8), UiScale.scale(6), UiScale.scale(8)));
             evidence.setRows(Math.min(4, a.evidence().size() + 1));
             JScrollPane scroll = new JScrollPane(evidence);
             scroll.setBorder(BorderFactory.createLineBorder(Theme.BORDER));
-            scroll.setPreferredSize(new Dimension(540, 78));
-            add(body, Box.createVerticalStrut(6), 0);
-            add(body, new JLabel("<html><span style='color:#8a929e'>What the log says</span></html>"), 4);
-            add(body, scroll, 8);
+            scroll.setPreferredSize(UiScale.dim(540, 78));
+            add(body, Box.createVerticalStrut(UiScale.scale(6)), 0);
+            add(body, new JLabel("<html><span style='color:#8a929e'>What the log says</span></html>"), UiScale.scale(4));
+            add(body, scroll, UiScale.scale(8));
         }
 
         ThemedButton log = new ThemedButton("View full log", ThemedButton.Kind.DEFAULT);
@@ -105,14 +105,14 @@ final class CrashDialog {
         log.addActionListener(e -> showLog(dialog, server, a));
         ThemedButton close = new ThemedButton("Close", ThemedButton.Kind.DEFAULT);
         close.addActionListener(e -> dialog.dispose());
-        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, UiScale.scale(8), 0));
         buttons.setOpaque(false);
         buttons.add(log);
         buttons.add(close);
 
-        JPanel root = new JPanel(new BorderLayout(0, 12));
+        JPanel root = new JPanel(new BorderLayout(0, UiScale.scale(12)));
         root.setBackground(Theme.CARD);
-        root.setBorder(BorderFactory.createEmptyBorder(20, 24, 16, 24));
+        root.setBorder(BorderFactory.createEmptyBorder(UiScale.scale(20), UiScale.scale(24), UiScale.scale(16), UiScale.scale(24)));
         root.add(body, BorderLayout.CENTER);
         root.add(buttons, BorderLayout.SOUTH);
 
@@ -151,7 +151,7 @@ final class CrashDialog {
             }
             case REMOVE -> {
                 if (lead.file() == null || !lead.enabled()) {
-                    JLabel l = new JLabel("<html><body style='width: 520px'>Remove " + escape(lead.name())
+                    JLabel l = new JLabel("<html><body style='width: " + UiScale.scale(520) + "px'>Remove " + escape(lead.name())
                             + " from the " + server.profile().type().extrasFolder() + " folder.</body></html>");
                     l.setForeground(Theme.TEXT);
                     JPanel p = new JPanel(new BorderLayout());
@@ -175,7 +175,7 @@ final class CrashDialog {
                 });
             }
             case NEWER_JAVA -> {
-                JLabel l = new JLabel("<html><body style='width: 520px'>" + escape(lead.why()) + " Choose a newer Java in this server's Settings.</body></html>");
+                JLabel l = new JLabel("<html><body style='width: " + UiScale.scale(520) + "px'>" + escape(lead.why()) + " Choose a newer Java in this server's Settings.</body></html>");
                 l.setForeground(Theme.TEXT);
                 JPanel p = new JPanel(new BorderLayout());
                 p.setOpaque(false);
@@ -187,14 +187,14 @@ final class CrashDialog {
             }
         }
         buttons.add(button);
-        JLabel text = new JLabel("<html><body style='width: 330px'>" + (recommended ? "<b style='color:#3ea64a'>Recommended.</b> " : "")
+        JLabel text = new JLabel("<html><body style='width: " + UiScale.scale(330) + "px'>" + (recommended ? "<b style='color:#3ea64a'>Recommended.</b> " : "")
                 + escape(what) + "</body></html>");
         text.setForeground(Theme.TEXT);
-        JPanel row = new JPanel(new BorderLayout(12, 0));
+        JPanel row = new JPanel(new BorderLayout(UiScale.scale(12), 0));
         row.setOpaque(false);
         JPanel left = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         left.setOpaque(false);
-        left.setPreferredSize(new Dimension(190, 34));
+        left.setPreferredSize(UiScale.dim(190, 34));
         left.add(button);
         row.add(left, BorderLayout.WEST);
         row.add(text, BorderLayout.CENTER);
@@ -228,10 +228,10 @@ final class CrashDialog {
 
         JTextArea area = new JTextArea(text.toString());
         area.setEditable(false);
-        area.setFont(Theme.MONO.deriveFont(12f));
+        area.setFont(Theme.MONO.deriveFont(UiScale.scale(12f)));
         area.setBackground(Theme.FIELD);
         area.setForeground(Theme.TEXT);
-        area.setBorder(BorderFactory.createEmptyBorder(8, 10, 8, 10));
+        area.setBorder(BorderFactory.createEmptyBorder(UiScale.scale(8), UiScale.scale(10), UiScale.scale(8), UiScale.scale(10)));
         area.setCaretPosition(0);
         JScrollPane scroll = new JScrollPane(area);
         scroll.setBorder(BorderFactory.createLineBorder(Theme.BORDER));
@@ -242,22 +242,22 @@ final class CrashDialog {
         folder.setEnabled(report != null);
         folder.addActionListener(e -> Folders.open(owner, report.getParent(), false));
         ThemedButton close = new ThemedButton("Close", ThemedButton.Kind.DEFAULT);
-        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, UiScale.scale(8), 0));
         buttons.setOpaque(false);
         buttons.add(copy);
         buttons.add(folder);
         buttons.add(close);
 
-        JPanel root = new JPanel(new BorderLayout(0, 10));
+        JPanel root = new JPanel(new BorderLayout(0, UiScale.scale(10)));
         root.setBackground(Theme.CARD);
-        root.setBorder(BorderFactory.createEmptyBorder(14, 16, 12, 16));
+        root.setBorder(BorderFactory.createEmptyBorder(UiScale.scale(14), UiScale.scale(16), UiScale.scale(12), UiScale.scale(16)));
         root.add(scroll, BorderLayout.CENTER);
         root.add(buttons, BorderLayout.SOUTH);
         JDialog dialog = new JDialog(owner == null ? null : SwingUtilities.getWindowAncestor(owner), server.name() + " - full log");
         close.addActionListener(e -> dialog.dispose());
         dialog.setContentPane(root);
         dialog.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
-        dialog.setSize(900, 560);
+        dialog.setSize(UiScale.dim(900, 560));
         dialog.setLocationRelativeTo(owner);
         dialog.setVisible(true);
     }

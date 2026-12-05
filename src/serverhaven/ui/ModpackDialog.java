@@ -62,7 +62,7 @@ final class ModpackDialog {
 
         String problem = Modpack.problemFor(pack, profile);
         if (problem != null) {
-            JOptionPane.showMessageDialog(owner, "<html><body style='width: 400px'><b>" + escape(pack.describe()) + "</b><br><br>"
+            JOptionPane.showMessageDialog(owner, "<html><body style='width: " + UiScale.scale(400) + "px'><b>" + escape(pack.describe()) + "</b><br><br>"
                     + escape(problem) + "</body></html>", "This modpack doesn't fit this server", JOptionPane.WARNING_MESSAGE);
             done.finished("The modpack doesn't fit this server.", true);
             return;
@@ -84,7 +84,7 @@ final class ModpackDialog {
         box.add(line("<b>" + escape(pack.describe()) + "</b>" + (pack.author().isEmpty() ? "" : " by " + escape(pack.author()))));
         box.add(line("For " + pack.loaderName() + (pack.loaderVersion().isEmpty() ? "" : " " + escape(pack.loaderVersion()))
                 + " on Minecraft " + escape(pack.minecraft())));
-        box.add(Box.createVerticalStrut(8));
+        box.add(Box.createVerticalStrut(UiScale.scale(8)));
         box.add(line(toDownload + " mods and files will be downloaded."));
         if (clientOnly > 0) {
             box.add(line(clientOnly == 1 ? "1 is only for the game client, so it is left out. The server would crash on it."
@@ -96,11 +96,11 @@ final class ModpackDialog {
         }
         String warning = Modpack.warningFor(pack, profile);
         if (warning != null) {
-            box.add(Box.createVerticalStrut(6));
+            box.add(Box.createVerticalStrut(UiScale.scale(6)));
             box.add(line("<span style='color:#e0a93a'>" + escape(warning) + "</span>"));
         }
         if (!existing.isEmpty()) {
-            box.add(Box.createVerticalStrut(8));
+            box.add(Box.createVerticalStrut(UiScale.scale(8)));
             JPanel check = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
             check.add(turnOff);
             box.add(check);
@@ -143,7 +143,7 @@ final class ModpackDialog {
             box.add(line(r.clientOnly().size() == 1 ? "1 client-only mod was left out." : r.clientOnly().size() + " client-only mods were left out."));
         }
         if (!r.failed().isEmpty()) {
-            box.add(Box.createVerticalStrut(8));
+            box.add(Box.createVerticalStrut(UiScale.scale(8)));
             box.add(line("<b>These couldn't be imported:</b>"));
             int shown = 0;
             for (Map.Entry<String, String> e : r.failed().entrySet()) {
@@ -155,7 +155,7 @@ final class ModpackDialog {
             }
         }
         if (!r.manual().isEmpty()) {
-            box.add(Box.createVerticalStrut(8));
+            box.add(Box.createVerticalStrut(UiScale.scale(8)));
             box.add(line("<b>Download these yourself</b> (their authors don't allow other apps to), put the jars in the mods folder, and press Refresh:"));
             int shown = 0;
             for (ModInstaller.Manual m : r.manual()) {
@@ -163,7 +163,7 @@ final class ModpackDialog {
                     box.add(line("...and " + (r.manual().size() - 10) + " more."));
                     break;
                 }
-                JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 2));
+                JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, UiScale.scale(8), UiScale.scale(2)));
                 row.add(new JLabel(m.title()));
                 ThemedButton open = new ThemedButton("Open page", ThemedButton.Kind.DEFAULT);
                 open.addActionListener(e -> Links.open(owner, m.page()));
@@ -188,7 +188,7 @@ final class ModpackDialog {
     }
 
     private static JLabel line(String html) {
-        JLabel l = new JLabel("<html><body style='width: 440px'>" + html + "</body></html>");
+        JLabel l = new JLabel("<html><body style='width: " + UiScale.scale(440) + "px'>" + html + "</body></html>");
         l.setAlignmentX(Component.LEFT_ALIGNMENT);
         return l;
     }

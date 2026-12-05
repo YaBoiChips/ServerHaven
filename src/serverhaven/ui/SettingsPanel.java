@@ -39,7 +39,7 @@ final class SettingsPanel extends JPanel {
         this.onSaved = onSaved;
         this.restartOk = restartOk;
         setOpaque(false);
-        setBorder(BorderFactory.createEmptyBorder(14, 0, 0, 0));
+        setBorder(BorderFactory.createEmptyBorder(UiScale.scale(14), 0, 0, 0));
 
         Form form = new Form();
         options.addTo(form, true);
@@ -53,22 +53,22 @@ final class SettingsPanel extends JPanel {
         revert.addActionListener(e -> reload());
         raw.addActionListener(e -> openRawFile());
 
-        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.LEFT, UiScale.scale(8), 0));
         buttons.setOpaque(false);
         buttons.add(save);
         buttons.add(restartButton);
         buttons.add(revert);
         buttons.add(raw);
 
-        status.setFont(status.getFont().deriveFont(12f));
-        JPanel south = new JPanel(new BorderLayout(0, 8));
+        status.setFont(status.getFont().deriveFont(UiScale.scale(12f)));
+        JPanel south = new JPanel(new BorderLayout(0, UiScale.scale(8)));
         south.setOpaque(false);
         south.add(buttons, BorderLayout.NORTH);
         south.add(status, BorderLayout.SOUTH);
 
         JScrollPane scroll = Theme.plainScroll(form);
 
-        Card card = new Card(new BorderLayout(0, 16));
+        Card card = new Card(new BorderLayout(0, UiScale.scale(16)));
         card.add(Theme.heading("Server settings", 17), BorderLayout.NORTH);
         card.add(scroll, BorderLayout.CENTER);
         card.add(south, BorderLayout.SOUTH);

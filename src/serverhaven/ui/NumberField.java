@@ -21,14 +21,15 @@ final class NumberField extends JPanel {
     private int value;
 
     NumberField(int min, int max, int initial) {
-        super(new BorderLayout(6, 0));
+        super(new BorderLayout(UiScale.scale(6), 0));
         this.min = min;
         this.max = max;
         setOpaque(false);
 
         field.setHorizontalAlignment(SwingConstants.CENTER);
         field.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(Theme.BORDER), BorderFactory.createEmptyBorder(4, 6, 4, 6)));
+                BorderFactory.createLineBorder(Theme.BORDER),
+                BorderFactory.createEmptyBorder(UiScale.scale(4), UiScale.scale(6), UiScale.scale(4), UiScale.scale(6))));
         ((PlainDocument) field.getDocument()).setDocumentFilter(new DigitsOnly());
         field.addActionListener(e -> commit());
         field.addFocusListener(new FocusAdapter() {
@@ -66,12 +67,12 @@ final class NumberField extends JPanel {
 
     @Override
     public Dimension getMaximumSize() {
-        return new Dimension(150, super.getMaximumSize().height);
+        return new Dimension(UiScale.scale(150), super.getMaximumSize().height);
     }
 
     private ThemedButton step(String label, int delta) {
         ThemedButton b = new ThemedButton(label, ThemedButton.Kind.DEFAULT);
-        b.setBorder(BorderFactory.createEmptyBorder(4, 12, 4, 12));
+        b.setBorder(BorderFactory.createEmptyBorder(UiScale.scale(4), UiScale.scale(12), UiScale.scale(4), UiScale.scale(12)));
         b.addActionListener(e -> {
             commit();
             setValue(value + delta);

@@ -8,10 +8,12 @@ import javax.swing.Painter;
 import javax.swing.UIDefaults;
 import javax.swing.UIManager;
 import javax.swing.plaf.FontUIResource;
+import javax.swing.plaf.InsetsUIResource;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Font;
 import java.awt.GraphicsEnvironment;
+import java.awt.Insets;
 import java.util.Arrays;
 import java.util.List;
 
@@ -34,13 +36,13 @@ public final class Theme {
     public static final Color DANGER = new Color(0xc24f4f);
     public static final Color WARN = new Color(0xe0a93a);
 
-    public static final Font MONO = pickFont(14, Font.PLAIN, "Cascadia Mono", "Consolas", "Menlo", Font.MONOSPACED);
+    public static final Font MONO = pickFont(UiScale.scale(14), Font.PLAIN, "Cascadia Mono", "Consolas", "Menlo", Font.MONOSPACED);
     private static final String UI_FONT = pickFamily("Segoe UI", "SF Pro Text", "Helvetica Neue", "Dialog");
 
     private Theme() {}
 
     public static void install() {
-        UIManager.put("defaultFont", new FontUIResource(UI_FONT, Font.PLAIN, 13));
+        UIManager.put("defaultFont", new FontUIResource(UI_FONT, Font.PLAIN, UiScale.scale(13)));
         UIManager.put("control", CARD);
         UIManager.put("info", CARD);
         UIManager.put("nimbusBase", new Color(0x34373c));
@@ -85,7 +87,30 @@ public final class Theme {
             laf.put(field + "[Disabled].borderPainter", disabledEdge);
             laf.put(field + "[Disabled].textForeground", new Color(0x6a6e75));
         }
+        scaleInsets(laf, "Button.contentMargins", "ToggleButton.contentMargins", "TextField.contentMargins",
+                "FormattedTextField.contentMargins", "PasswordField.contentMargins", "ComboBox.contentMargins",
+                "CheckBox.contentMargins", "RadioButton.contentMargins", "Spinner.contentMargins",
+                "TabbedPane.tabInsets", "TabbedPane.selectedTabPadInsets", "TabbedPane.contentBorderInsets",
+                "ScrollPane.viewportBorderInsets");
         FlatUI.install();
+    }
+
+    /**
+     * Scales the insets Nimbus already uses for the given UIDefaults keys, so buttons, fields and tabs stay
+     * proportioned on a screen {@link UiScale} is enlarging things for. Left alone when a key isn't an Insets
+     * (Nimbus keeps a few odd ones) or isn't present at all.
+     */
+    private static void scaleInsets(UIDefaults laf, String... keys) {
+        if (UiScale.factor() == 1.0) {
+            return;
+        }
+        for (String key : keys) {
+            Object value = laf.get(key);
+            if (value instanceof Insets insets) {
+                laf.put(key, new InsetsUIResource(UiScale.scale(insets.top), UiScale.scale(insets.left),
+                        UiScale.scale(insets.bottom), UiScale.scale(insets.right)));
+            }
+        }
     }
 
     /** A scroll pane with no border or background of its own, for use inside a card. */
@@ -103,14 +128,15 @@ public final class Theme {
     public static JLabel hint(String text) {
         JLabel l = new ClippedLabel(text);
         l.setForeground(MUTED);
-        l.setFont(l.getFont().deriveFont(Font.PLAIN, 11.5f));
+        l.setFont(l.getFont().deriveFont(Font.PLAIN, UiScale.scale(11.5f)));
         return l;
     }
 
+    /** {@code size} is the point size at the design baseline (1920x1080, no OS scaling) - it is scaled here. */
     public static JLabel heading(String text, float size) {
         JLabel l = new JLabel(text);
         l.setForeground(TEXT);
-        l.setFont(l.getFont().deriveFont(Font.BOLD, size));
+        l.setFont(l.getFont().deriveFont(Font.BOLD, UiScale.scale(size)));
         return l;
     }
 

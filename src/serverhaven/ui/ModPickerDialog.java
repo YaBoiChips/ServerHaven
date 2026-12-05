@@ -81,16 +81,16 @@ final class ModPickerDialog {
         });
         describe.run();
 
-        JPanel root = new JPanel(new BorderLayout(0, 10));
+        JPanel root = new JPanel(new BorderLayout(0, UiScale.scale(10)));
         root.setBackground(Theme.BG);
-        root.setBorder(BorderFactory.createEmptyBorder(0, 14, 12, 14));
+        root.setBorder(BorderFactory.createEmptyBorder(0, UiScale.scale(14), UiScale.scale(12), UiScale.scale(14)));
         root.add(browse, BorderLayout.CENTER);
         root.add(summary, BorderLayout.SOUTH);
         dialog.setContentPane(root);
         dialog.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
 
         Rectangle screen = GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
-        dialog.setSize(new Dimension(Math.min(900, screen.width), Math.min(660, screen.height)));
+        dialog.setSize(new Dimension(Math.min(UiScale.scale(900), screen.width), Math.min(UiScale.scale(660), screen.height)));
         dialog.setLocationRelativeTo(window);
         browse.activate();
         dialog.setVisible(true);

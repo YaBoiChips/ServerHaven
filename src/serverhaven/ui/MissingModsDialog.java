@@ -64,8 +64,9 @@ final class MissingModsDialog {
     }
 
     private static JLabel line(String html) {
-        // A table's width is taken as it is; a width on the body comes out wider on a scaled screen.
-        JLabel l = new JLabel("<html><table width='400' cellpadding='0' cellspacing='0' border='0'><tr><td>" + html
+        // A table's width is taken as it is; a width on the body comes out wider on a scaled screen. So it has to be
+        // scaled here by hand to stay a sensible size on a high-resolution screen.
+        JLabel l = new JLabel("<html><table width='" + UiScale.scale(400) + "' cellpadding='0' cellspacing='0' border='0'><tr><td>" + html
                 + "</td></tr></table></html>");
         l.setAlignmentX(Component.LEFT_ALIGNMENT);
         return l;

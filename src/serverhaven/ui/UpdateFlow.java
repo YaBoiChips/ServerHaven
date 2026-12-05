@@ -74,7 +74,7 @@ final class UpdateFlow {
             return;
         }
         if (!looked.ok()) {
-            JOptionPane.showMessageDialog(owner, "<html><body style='width: 340px'>" + escape(looked.failure().getMessage()) + "</body></html>",
+            JOptionPane.showMessageDialog(owner, "<html><body style='width: " + UiScale.scale(340) + "px'>" + escape(looked.failure().getMessage()) + "</body></html>",
                     "Couldn't check for updates", JOptionPane.WARNING_MESSAGE);
             return;
         }
@@ -110,7 +110,7 @@ final class UpdateFlow {
         box.setLayout(new BoxLayout(box, BoxLayout.Y_AXIS));
         box.add(line("<b>Server Haven " + escape(release.version()) + " is available.</b>  You have " + escape(AppVersion.current()) + "."));
         if (!release.notes().isBlank()) {
-            box.add(Box.createVerticalStrut(10));
+            box.add(Box.createVerticalStrut(UiScale.scale(10)));
             box.add(line("What's new:"));
             JTextArea notes = new JTextArea(release.notes());
             notes.setEditable(false);
@@ -119,14 +119,14 @@ final class UpdateFlow {
             notes.setCaretPosition(0);
             notes.setBackground(Theme.FIELD);
             notes.setForeground(Theme.TEXT);
-            notes.setBorder(BorderFactory.createEmptyBorder(6, 8, 6, 8));
+            notes.setBorder(BorderFactory.createEmptyBorder(UiScale.scale(6), UiScale.scale(8), UiScale.scale(6), UiScale.scale(8)));
             JScrollPane scroll = new JScrollPane(notes);
             scroll.setBorder(BorderFactory.createLineBorder(Theme.BORDER));
-            scroll.setPreferredSize(new Dimension(440, 150));
+            scroll.setPreferredSize(UiScale.dim(440, 150));
             scroll.setAlignmentX(Component.LEFT_ALIGNMENT);
             box.add(scroll);
         }
-        box.add(Box.createVerticalStrut(10));
+        box.add(Box.createVerticalStrut(UiScale.scale(10)));
         if (canInstall) {
             box.add(line("Updating closes Server Haven, installs the new version and opens it again. Your servers and worlds are not touched."));
         } else if (!release.hasInstaller()) {
@@ -136,7 +136,7 @@ final class UpdateFlow {
                     + "Download the new installer from the releases page instead."));
         }
         JCheckBox auto = autoBox();
-        box.add(Box.createVerticalStrut(8));
+        box.add(Box.createVerticalStrut(UiScale.scale(8)));
         JPanel check = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         check.add(auto);
         check.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -165,7 +165,7 @@ final class UpdateFlow {
             return;
         }
         if (!got.ok()) {
-            JOptionPane.showMessageDialog(owner, "<html><body style='width: 380px'>" + escape(got.failure().getMessage())
+            JOptionPane.showMessageDialog(owner, "<html><body style='width: " + UiScale.scale(380) + "px'>" + escape(got.failure().getMessage())
                     + "<br><br>Nothing was changed. You can try again, or get the installer from<br>" + escape(Updates.releasesPage())
                     + "</body></html>", "Couldn't download the update", JOptionPane.ERROR_MESSAGE);
             return;
@@ -179,7 +179,7 @@ final class UpdateFlow {
             String now = AppVersion.current();
             boolean worked = outcome.installed() && AppVersion.parse(outcome.version()) != null && AppVersion.compare(now, outcome.version()) >= 0;
             if (worked) {
-                JOptionPane.showMessageDialog(owner, "<html><body style='width: 340px'><b>Server Haven was updated.</b><br>You now have version "
+                JOptionPane.showMessageDialog(owner, "<html><body style='width: " + UiScale.scale(340) + "px'><b>Server Haven was updated.</b><br>You now have version "
                         + escape(now) + ".</body></html>", "Update installed", JOptionPane.INFORMATION_MESSAGE);
                 return;
             }
@@ -187,7 +187,7 @@ final class UpdateFlow {
                     ? "Windows' permission prompt was turned down, or the installer couldn't be started."
                     : outcome.installed() ? "The installer finished, but this is still version " + escape(now) + "."
                     : "The installer reported: " + escape(outcome.detail()) + ".";
-            JOptionPane.showMessageDialog(owner, "<html><body style='width: 380px'><b>The update to version " + escape(outcome.version())
+            JOptionPane.showMessageDialog(owner, "<html><body style='width: " + UiScale.scale(380) + "px'><b>The update to version " + escape(outcome.version())
                     + " wasn't installed.</b><br>" + why + "<br><br>You are still on version " + escape(now) + ". Nothing was lost. "
                     + "You can try again with Check for updates.</body></html>", "Update not installed", JOptionPane.WARNING_MESSAGE);
         });
@@ -203,7 +203,7 @@ final class UpdateFlow {
         JPanel box = new JPanel();
         box.setLayout(new BoxLayout(box, BoxLayout.Y_AXIS));
         box.add(line(html));
-        box.add(Box.createVerticalStrut(10));
+        box.add(Box.createVerticalStrut(UiScale.scale(10)));
         JPanel check = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         check.add(auto);
         check.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -212,7 +212,7 @@ final class UpdateFlow {
     }
 
     private static JLabel line(String html) {
-        JLabel l = new JLabel("<html><body style='width: 440px'>" + html + "</body></html>");
+        JLabel l = new JLabel("<html><body style='width: " + UiScale.scale(440) + "px'>" + html + "</body></html>");
         l.setAlignmentX(Component.LEFT_ALIGNMENT);
         return l;
     }

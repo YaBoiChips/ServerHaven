@@ -33,26 +33,26 @@ public final class NameListEditor extends JPanel {
     private Consumer<List<String>> onRemove;
 
     public NameListEditor() {
-        super(new BorderLayout(0, 8));
+        super(new BorderLayout(0, UiScale.scale(8)));
         setOpaque(false);
 
         input.setColumns(14);
         input.setToolTipText("A Minecraft username. Paste several separated by spaces or commas.");
-        JPanel top = new JPanel(new BorderLayout(8, 0));
+        JPanel top = new JPanel(new BorderLayout(UiScale.scale(8), 0));
         top.setOpaque(false);
         top.add(input, BorderLayout.CENTER);
         top.add(addButton, BorderLayout.EAST);
 
-        message.setFont(message.getFont().deriveFont(11.5f));
+        message.setFont(message.getFont().deriveFont(UiScale.scale(11.5f)));
         message.setForeground(Theme.WARN);
-        JPanel north = new JPanel(new BorderLayout(0, 4));
+        JPanel north = new JPanel(new BorderLayout(0, UiScale.scale(4)));
         north.setOpaque(false);
         north.add(top, BorderLayout.NORTH);
         north.add(message, BorderLayout.SOUTH);
 
         list.setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
         scroll = new JScrollPane(list);
-        scroll.setPreferredSize(new Dimension(200, 120));
+        scroll.setPreferredSize(UiScale.dim(200, 120));
 
         JPanel bottom = new JPanel(new BorderLayout());
         bottom.setOpaque(false);

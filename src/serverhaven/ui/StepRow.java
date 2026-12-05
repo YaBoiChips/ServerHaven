@@ -19,14 +19,14 @@ final class StepRow extends JPanel {
     private final JLabel detail = Theme.hint(" ");
 
     StepRow(Step step) {
-        super(new BorderLayout(10, 0));
+        super(new BorderLayout(UiScale.scale(10), 0));
         setOpaque(false);
-        setBorder(BorderFactory.createEmptyBorder(0, 0, 8, 0));
+        setBorder(BorderFactory.createEmptyBorder(0, 0, UiScale.scale(8), 0));
         title = new JLabel(step.label());
         title.setForeground(Theme.MUTED);
         iconLabel.setVerticalAlignment(JLabel.TOP);
 
-        JPanel text = new JPanel(new BorderLayout(0, 1));
+        JPanel text = new JPanel(new BorderLayout(0, UiScale.scale(1)));
         text.setOpaque(false);
         text.add(title, BorderLayout.NORTH);
         text.add(detail, BorderLayout.CENTER);

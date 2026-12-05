@@ -74,8 +74,8 @@ final class BrowsePanel extends JPanel {
     private record Found(List<Item> items, int next, boolean more, int hidden) {}
 
     private static final int PAGE = 20;
-    private static final int ROW_HEIGHT = 74;
-    private static final int ICON_SIZE = 48;
+    private static final int ROW_HEIGHT = UiScale.scale(74);
+    private static final int ICON_SIZE = UiScale.scale(48);
 
     private final ServerProfile profile;
     private final Host host;
@@ -118,16 +118,16 @@ final class BrowsePanel extends JPanel {
         this.source = hangar ? "Hangar" : "Modrinth";
         this.noun = dataPacks ? "data packs" : hangar ? "plugins" : "mods";
         setOpaque(false);
-        setBorder(BorderFactory.createEmptyBorder(14, 0, 0, 0));
+        setBorder(BorderFactory.createEmptyBorder(UiScale.scale(14), 0, 0, 0));
 
         ThemedButton back = new ThemedButton(picker != null ? "Done" : "Back to installed " + noun,
                 picker != null ? ThemedButton.Kind.PRIMARY : ThemedButton.Kind.DEFAULT);
         back.addActionListener(e -> host.back());
-        JPanel titleRow = new JPanel(new BorderLayout(10, 0));
+        JPanel titleRow = new JPanel(new BorderLayout(UiScale.scale(10), 0));
         titleRow.setOpaque(false);
         heading = Theme.heading("Find " + noun + " on " + source, 17);
         titleRow.add(heading, BorderLayout.WEST);
-        JPanel titleTools = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        JPanel titleTools = new JPanel(new FlowLayout(FlowLayout.RIGHT, UiScale.scale(8), 0));
         titleTools.setOpaque(false);
         if (dataPacks) {
             siteBox.setToolTipText("Where to look for data packs");
@@ -148,17 +148,17 @@ final class BrowsePanel extends JPanel {
         queryField.setToolTipText("Part of a name. Leave it empty to see the most downloaded " + noun + ".");
         queryField.addActionListener(e -> search(queryField.getText()));
         searchButton.addActionListener(e -> search(queryField.getText()));
-        JPanel searchRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        JPanel searchRow = new JPanel(new FlowLayout(FlowLayout.LEFT, UiScale.scale(8), 0));
         searchRow.setOpaque(false);
         searchRow.add(new JLabel("Search:"));
         searchRow.add(queryField);
         searchRow.add(searchButton);
 
-        JPanel notes = new JPanel(new GridLayout(0, 1, 0, 6));
+        JPanel notes = new JPanel(new GridLayout(0, 1, 0, UiScale.scale(6)));
         notes.setOpaque(false);
         notes.add(searchRow);
         notes.add(hint);
-        JPanel top = new JPanel(new BorderLayout(0, 8));
+        JPanel top = new JPanel(new BorderLayout(0, UiScale.scale(8)));
         top.setOpaque(false);
         top.add(titleRow, BorderLayout.NORTH);
         top.add(notes, BorderLayout.CENTER);
@@ -179,13 +179,13 @@ final class BrowsePanel extends JPanel {
         });
         more.setVisible(false);
 
-        status.setFont(status.getFont().deriveFont(12f));
-        JPanel bottom = new JPanel(new BorderLayout(10, 0));
+        status.setFont(status.getFont().deriveFont(UiScale.scale(12f)));
+        JPanel bottom = new JPanel(new BorderLayout(UiScale.scale(10), 0));
         bottom.setOpaque(false);
         bottom.add(status, BorderLayout.CENTER);
         bottom.add(more, BorderLayout.EAST);
 
-        Card card = new Card(new BorderLayout(0, 12));
+        Card card = new Card(new BorderLayout(0, UiScale.scale(12)));
         card.add(top, BorderLayout.NORTH);
         card.add(scroll, BorderLayout.CENTER);
         card.add(bottom, BorderLayout.SOUTH);
@@ -345,7 +345,7 @@ final class BrowsePanel extends JPanel {
         }
         if (items.isEmpty()) {
             JLabel none = new JLabel(" ");
-            none.setBorder(BorderFactory.createEmptyBorder(14, 14, 14, 14));
+            none.setBorder(BorderFactory.createEmptyBorder(UiScale.scale(14), UiScale.scale(14), UiScale.scale(14), UiScale.scale(14)));
             rows.add(none);
         }
         rows.revalidate();
@@ -417,7 +417,7 @@ final class BrowsePanel extends JPanel {
 
     private void confirmAndInstall(Item item, ModInstaller.Plan plan) {
         if (plan.downloads().size() > 1 || !plan.notes().isEmpty()) {
-            StringBuilder text = new StringBuilder("<html><body style='width: 380px'><b>" + escape(item.title()) + "</b> will be installed.");
+            StringBuilder text = new StringBuilder("<html><body style='width: " + UiScale.scale(380) + "px'><b>" + escape(item.title()) + "</b> will be installed.");
             if (plan.downloads().size() > 1) {
                 text.append("<br><br>It needs these too, so they are installed with it:<ul>");
                 plan.downloads().stream().filter(ModInstaller.Download::dependency)
@@ -499,22 +499,22 @@ final class BrowsePanel extends JPanel {
         JPanel box = new JPanel();
         box.setLayout(new BoxLayout(box, BoxLayout.Y_AXIS));
         if (!o.failed().isEmpty()) {
-            box.add(new JLabel("<html><body style='width: 420px'><b>These couldn't be installed:</b></body></html>"));
-            o.failed().forEach((title, why) -> box.add(new JLabel("<html><body style='width: 420px'>" + escape(title) + ": " + escape(why) + "</body></html>")));
-            box.add(Box.createVerticalStrut(8));
+            box.add(new JLabel("<html><body style='width: " + UiScale.scale(420) + "px'><b>These couldn't be installed:</b></body></html>"));
+            o.failed().forEach((title, why) -> box.add(new JLabel("<html><body style='width: " + UiScale.scale(420) + "px'>" + escape(title) + ": " + escape(why) + "</body></html>")));
+            box.add(Box.createVerticalStrut(UiScale.scale(8)));
         }
         if (!o.manual().isEmpty()) {
-            box.add(new JLabel("<html><body style='width: 420px'><b>Get these from their page yourself.</b> Their authors don't let "
+            box.add(new JLabel("<html><body style='width: " + UiScale.scale(420) + "px'><b>Get these from their page yourself.</b> Their authors don't let "
                     + "other apps download them. Put the jar in the folder, then press Refresh.</body></html>"));
             for (ModInstaller.Manual m : o.manual()) {
-                JPanel line = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 2));
+                JPanel line = new JPanel(new FlowLayout(FlowLayout.LEFT, UiScale.scale(8), UiScale.scale(2)));
                 line.add(new JLabel(m.title()));
                 ThemedButton open = new ThemedButton("Open page", ThemedButton.Kind.DEFAULT);
                 open.addActionListener(e -> Links.open(this, m.page()));
                 line.add(open);
                 box.add(line);
             }
-            box.add(Box.createVerticalStrut(8));
+            box.add(Box.createVerticalStrut(UiScale.scale(8)));
         }
         JOptionPane.showMessageDialog(this, box, item.title(), o.failed().isEmpty() ? JOptionPane.INFORMATION_MESSAGE : JOptionPane.WARNING_MESSAGE);
     }
@@ -537,11 +537,11 @@ final class BrowsePanel extends JPanel {
         private static final long serialVersionUID = 1L;
 
         Row(Item item, InstalledIndex index, Set<String> present) {
-            super(new BorderLayout(12, 0));
+            super(new BorderLayout(UiScale.scale(12), 0));
             setOpaque(false);
-            setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.BORDER),
-                    BorderFactory.createEmptyBorder(6, 12, 6, 10)));
-            setPreferredSize(new Dimension(10, ROW_HEIGHT));
+            setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(0, 0, UiScale.scale(1), 0, Theme.BORDER),
+                    BorderFactory.createEmptyBorder(UiScale.scale(6), UiScale.scale(12), UiScale.scale(6), UiScale.scale(10))));
+            setPreferredSize(new Dimension(UiScale.scale(10), ROW_HEIGHT));
             setMinimumSize(new Dimension(0, ROW_HEIGHT));
             setMaximumSize(new Dimension(Integer.MAX_VALUE, ROW_HEIGHT));
             setAlignmentX(LEFT_ALIGNMENT);
@@ -555,8 +555,8 @@ final class BrowsePanel extends JPanel {
                     + "</span></html>");
             JLabel sub = new ClippedLabel(item.description().isEmpty() ? " " : item.description());
             sub.setForeground(Theme.MUTED);
-            sub.setFont(sub.getFont().deriveFont(11.5f));
-            JPanel text = new JPanel(new GridLayout(0, 1, 0, 3));
+            sub.setFont(sub.getFont().deriveFont(UiScale.scale(11.5f)));
+            JPanel text = new JPanel(new GridLayout(0, 1, 0, UiScale.scale(3)));
             text.setOpaque(false);
             text.add(title);
             text.add(sub);
@@ -570,12 +570,12 @@ final class BrowsePanel extends JPanel {
                     : installed ? "An older version is installed" : "";
             JLabel tag = new JLabel(tagText, JLabel.RIGHT);
             tag.setForeground(same || picked ? Theme.OK : Theme.WARN);
-            tag.setFont(tag.getFont().deriveFont(11.5f));
-            fix(tag, 230, 20);
+            tag.setFont(tag.getFont().deriveFont(UiScale.scale(11.5f)));
+            fix(tag, UiScale.scale(230), UiScale.scale(20));
             JLabel downloads = new JLabel(compact(item.downloads()) + " downloads", JLabel.RIGHT);
             downloads.setForeground(Theme.MUTED);
-            downloads.setFont(downloads.getFont().deriveFont(11.5f));
-            fix(downloads, 110, 20);
+            downloads.setFont(downloads.getFont().deriveFont(UiScale.scale(11.5f)));
+            fix(downloads, UiScale.scale(110), UiScale.scale(20));
 
             boolean update = installed && !same;
             String label = !item.downloadable() ? "Open page" : picker != null ? picked ? "Remove" : "Add"
@@ -603,15 +603,15 @@ final class BrowsePanel extends JPanel {
                         : host.blockedReason());
                 button.addActionListener(e -> install(item, update));
             }
-            fix(button, 96, 32);
+            fix(button, UiScale.scale(96), UiScale.scale(32));
 
             JPanel east = new JPanel();
             east.setOpaque(false);
             east.setLayout(new BoxLayout(east, BoxLayout.X_AXIS));
             east.add(tag);
-            east.add(Box.createHorizontalStrut(6));
+            east.add(Box.createHorizontalStrut(UiScale.scale(6)));
             east.add(downloads);
-            east.add(Box.createHorizontalStrut(10));
+            east.add(Box.createHorizontalStrut(UiScale.scale(10)));
             east.add(button);
             JPanel centered = new JPanel(new GridBagLayout());
             centered.setOpaque(false);

@@ -89,12 +89,12 @@ public final class FlatUI {
 
         @Override
         public Dimension getPreferredSize(JComponent c) {
-            return new Dimension(12, 12);
+            return UiScale.dim(12, 12);
         }
 
         @Override
         protected Dimension getMinimumThumbSize() {
-            return new Dimension(24, 24);
+            return UiScale.dim(24, 24);
         }
 
         @Override
@@ -108,7 +108,9 @@ public final class FlatUI {
             }
             Graphics2D g2 = smooth(g);
             g2.setColor(isDragging ? new Color(0x6d727b) : isThumbRollover() ? new Color(0x595d65) : new Color(0x464950));
-            g2.fillRoundRect(r.x + 2, r.y + 2, r.width - 4, r.height - 4, 8, 8);
+            int inset = UiScale.scale(2);
+            int radius = UiScale.scale(8);
+            g2.fillRoundRect(r.x + inset, r.y + inset, r.width - inset * 2, r.height - inset * 2, radius, radius);
             g2.dispose();
         }
     }
@@ -136,18 +138,20 @@ public final class FlatUI {
                 public void paint(Graphics g) {
                     Graphics2D g2 = smooth(g);
                     g2.setColor(isEnabled() ? Theme.MUTED : new Color(0x55595f));
-                    g2.setStroke(new BasicStroke(1.8f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                    g2.setStroke(new BasicStroke(UiScale.scale(1.8f), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
                     int cx = getWidth() / 2;
                     int cy = getHeight() / 2;
-                    g2.drawLine(cx - 4, cy - 2, cx, cy + 2);
-                    g2.drawLine(cx, cy + 2, cx + 4, cy - 2);
+                    int arm = UiScale.scale(4);
+                    int drop = UiScale.scale(2);
+                    g2.drawLine(cx - arm, cy - drop, cx, cy + drop);
+                    g2.drawLine(cx, cy + drop, cx + arm, cy - drop);
                     g2.dispose();
                 }
             };
             b.setBorder(BorderFactory.createEmptyBorder());
             b.setContentAreaFilled(false);
             b.setFocusable(false);
-            b.setPreferredSize(new Dimension(26, 26));
+            b.setPreferredSize(UiScale.dim(26, 26));
             return b;
         }
 
@@ -170,7 +174,7 @@ public final class FlatUI {
 
         @Override
         protected Insets getInsets() {
-            return new Insets(2, 4, 2, 2);
+            return UiScale.insets(2, 4, 2, 2);
         }
     }
 
@@ -180,7 +184,7 @@ public final class FlatUI {
         @Override
         public Component getListCellRendererComponent(JList<?> list, Object value, int index, boolean selected, boolean focus) {
             super.getListCellRendererComponent(list, value, index, selected, false);
-            setBorder(BorderFactory.createEmptyBorder(4, 8, 4, 8));
+            setBorder(BorderFactory.createEmptyBorder(UiScale.scale(4), UiScale.scale(8), UiScale.scale(4), UiScale.scale(8)));
             setOpaque(true);
             setBackground(selected ? Theme.ACCENT_DARK : Theme.FIELD);
             setForeground(selected ? Color.WHITE : Theme.TEXT);
@@ -189,7 +193,8 @@ public final class FlatUI {
     }
 
     public static final class Slider extends BasicSliderUI {
-        private static final int THUMB = 16;
+        private static final int THUMB = UiScale.scale(16);
+        private static final int TRACK_THICKNESS = UiScale.scale(4);
 
         public Slider(JSlider slider) {
             super(slider);
@@ -206,23 +211,23 @@ public final class FlatUI {
 
         @Override
         public Dimension getPreferredHorizontalSize() {
-            return new Dimension(100, 24);
+            return UiScale.dim(100, 24);
         }
 
         @Override
         public Dimension getMinimumHorizontalSize() {
-            return new Dimension(40, 24);
+            return UiScale.dim(40, 24);
         }
 
         @Override
         public void paintTrack(Graphics g) {
             Graphics2D g2 = smooth(g);
-            int y = trackRect.y + trackRect.height / 2 - 2;
+            int y = trackRect.y + trackRect.height / 2 - TRACK_THICKNESS / 2;
             g2.setColor(new Color(0x3a3d43));
-            g2.fillRoundRect(trackRect.x, y, trackRect.width, 4, 4, 4);
+            g2.fillRoundRect(trackRect.x, y, trackRect.width, TRACK_THICKNESS, TRACK_THICKNESS, TRACK_THICKNESS);
             if (slider.isEnabled()) {
                 g2.setColor(Theme.ACCENT);
-                g2.fillRoundRect(trackRect.x, y, thumbRect.x + THUMB / 2 - trackRect.x, 4, 4, 4);
+                g2.fillRoundRect(trackRect.x, y, thumbRect.x + THUMB / 2 - trackRect.x, TRACK_THICKNESS, TRACK_THICKNESS, TRACK_THICKNESS);
             }
             g2.dispose();
         }
@@ -247,7 +252,7 @@ public final class FlatUI {
 
         @Override
         public Dimension getPreferredSize(JComponent c) {
-            return new Dimension(200, 14);
+            return UiScale.dim(200, 14);
         }
 
         @Override
@@ -288,7 +293,7 @@ public final class FlatUI {
                 return;
             }
             Graphics2D g2 = smooth(g);
-            g2.setFont(c.getFont().deriveFont(10.5f));
+            g2.setFont(c.getFont().deriveFont(UiScale.scale(10.5f)));
             int tw = g2.getFontMetrics().stringWidth(text);
             g2.setColor(Color.WHITE);
             g2.drawString(text, (c.getWidth() - tw) / 2, (c.getHeight() + g2.getFontMetrics().getAscent() - 2) / 2);

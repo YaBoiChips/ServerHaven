@@ -6,7 +6,7 @@ import java.awt.Dimension;
 /** A label whose text never pushes its container wider. */
 final class ClippedLabel extends JLabel {
     private static final long serialVersionUID = 1L;
-    private static final int MAX_PREFERRED_WIDTH = 160;
+    private static final int MAX_PREFERRED_WIDTH = UiScale.scale(160);
 
     ClippedLabel(String text) {
         super(text);

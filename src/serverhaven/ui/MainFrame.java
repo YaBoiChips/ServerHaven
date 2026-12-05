@@ -130,8 +130,8 @@ public final class MainFrame extends JFrame {
         this.manager = manager;
         setIconImages(Icons.logoImages());
         setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);
-        setMinimumSize(new Dimension(1100, 700));
-        setSize(1240, 780);
+        setMinimumSize(UiScale.dim(1100, 700));
+        setSize(UiScale.dim(1240, 780));
         setLocationRelativeTo(null);
 
         setup = new SetupPanel(manager, this::startSetup);
@@ -169,9 +169,9 @@ public final class MainFrame extends JFrame {
     }
 
     private JPanel buildSidebar() {
-        JLabel logo = new JLabel(Icons.logoIcon(46));
+        JLabel logo = new JLabel(Icons.logoIcon(UiScale.scale(46)));
         JLabel name = Theme.heading("Server Haven", 18);
-        JPanel brand = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
+        JPanel brand = new JPanel(new FlowLayout(FlowLayout.LEFT, UiScale.scale(10), 0));
         brand.setOpaque(false);
         brand.add(logo);
         brand.add(name);
@@ -180,7 +180,7 @@ public final class MainFrame extends JFrame {
         newServer.addActionListener(e -> showSetup());
 
         JLabel caption = Theme.hint("SERVERS");
-        JPanel top = new JPanel(new BorderLayout(0, 14));
+        JPanel top = new JPanel(new BorderLayout(0, UiScale.scale(14)));
         top.setOpaque(false);
         top.add(brand, BorderLayout.NORTH);
         top.add(newServer, BorderLayout.CENTER);
@@ -188,7 +188,7 @@ public final class MainFrame extends JFrame {
 
         serverList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         serverList.setCellRenderer(new ServerCell());
-        serverList.setFixedCellHeight(52);
+        serverList.setFixedCellHeight(UiScale.scale(52));
         serverList.setBackground(Theme.SIDEBAR);
         serverList.setOpaque(true);
         JScrollPane scroll = new JScrollPane(serverList);
@@ -201,20 +201,20 @@ public final class MainFrame extends JFrame {
         listCards.add(emptyHint, "empty");
 
         folderLabel.setForeground(Theme.MUTED);
-        folderLabel.setFont(folderLabel.getFont().deriveFont(11.5f));
+        folderLabel.setFont(folderLabel.getFont().deriveFont(UiScale.scale(11.5f)));
         ThemedButton open = new ThemedButton("Open", ThemedButton.Kind.DEFAULT);
-        open.setIcon(Icons.folder(15, Theme.ACCENT));
-        open.setIconTextGap(8);
+        open.setIcon(Icons.folder(UiScale.scale(15), Theme.ACCENT));
+        open.setIconTextGap(UiScale.scale(8));
         open.setToolTipText("Show the servers folder in your file manager");
         open.addActionListener(e -> Folders.open(this, manager.rootDir(), true));
         ThemedButton change = new ThemedButton("Change...", ThemedButton.Kind.DEFAULT);
         change.setToolTipText("Choose a different folder for your servers");
         change.addActionListener(e -> chooseFolder());
-        JPanel folderButtons = new JPanel(new GridLayout(1, 2, 8, 0));
+        JPanel folderButtons = new JPanel(new GridLayout(1, 2, UiScale.scale(8), 0));
         folderButtons.setOpaque(false);
         folderButtons.add(open);
         folderButtons.add(change);
-        JPanel bottom = new JPanel(new GridLayout(0, 1, 0, 8));
+        JPanel bottom = new JPanel(new GridLayout(0, 1, 0, UiScale.scale(8)));
         bottom.setOpaque(false);
         bottom.add(Theme.hint("Servers are stored in:"));
         bottom.add(folderLabel);
@@ -226,20 +226,20 @@ public final class MainFrame extends JFrame {
         ThemedButton checkUpdates = new ThemedButton("Check for updates", ThemedButton.Kind.DEFAULT);
         checkUpdates.setToolTipText("Look on GitHub for a newer version of Server Haven");
         checkUpdates.addActionListener(e -> UpdateFlow.checkNow(this, updateHost));
-        JPanel versionRow = new JPanel(new GridLayout(0, 1, 0, 6));
+        JPanel versionRow = new JPanel(new GridLayout(0, 1, 0, UiScale.scale(6)));
         versionRow.setOpaque(false);
         versionRow.add(version);
         versionRow.add(checkUpdates);
-        JPanel footer = new JPanel(new BorderLayout(0, 12));
+        JPanel footer = new JPanel(new BorderLayout(0, UiScale.scale(12)));
         footer.setOpaque(false);
         footer.add(updateSlot, BorderLayout.NORTH);
         footer.add(bottom, BorderLayout.CENTER);
         footer.add(versionRow, BorderLayout.SOUTH);
 
-        JPanel sidebar = new JPanel(new BorderLayout(0, 10));
+        JPanel sidebar = new JPanel(new BorderLayout(0, UiScale.scale(10)));
         sidebar.setBackground(Theme.SIDEBAR);
-        sidebar.setBorder(BorderFactory.createEmptyBorder(20, 16, 16, 16));
-        sidebar.setPreferredSize(new Dimension(260, 10));
+        sidebar.setBorder(BorderFactory.createEmptyBorder(UiScale.scale(20), UiScale.scale(16), UiScale.scale(16), UiScale.scale(16)));
+        sidebar.setPreferredSize(UiScale.dim(260, 10));
         sidebar.add(top, BorderLayout.NORTH);
         sidebar.add(listCards, BorderLayout.CENTER);
         sidebar.add(footer, BorderLayout.SOUTH);
@@ -258,10 +258,10 @@ public final class MainFrame extends JFrame {
         text.setForeground(Theme.TEXT);
         ThemedButton open = new ThemedButton("See what's new...", ThemedButton.Kind.PRIMARY);
         open.addActionListener(e -> UpdateFlow.offer(this, updateHost, release));
-        JPanel note = new JPanel(new GridLayout(0, 1, 0, 8));
+        JPanel note = new JPanel(new GridLayout(0, 1, 0, UiScale.scale(8)));
         note.setBackground(Theme.CARD);
         note.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(Theme.ACCENT_DARK),
-                BorderFactory.createEmptyBorder(10, 12, 10, 12)));
+                BorderFactory.createEmptyBorder(UiScale.scale(10), UiScale.scale(12), UiScale.scale(10), UiScale.scale(12))));
         note.add(text);
         note.add(open);
         note.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -499,13 +499,13 @@ public final class MainFrame extends JFrame {
     }
 
     private static final class ServerCell extends JLabel implements ListCellRenderer<Object> {
-        private static final int TILE_SIZE = 38;
+        private static final int TILE_SIZE = UiScale.scale(38);
         private static final String FAILED_COLOR = "#e07a7a";
 
         ServerCell() {
             setOpaque(true);
-            setBorder(BorderFactory.createEmptyBorder(6, 12, 6, 8));
-            setIconTextGap(12);
+            setBorder(BorderFactory.createEmptyBorder(UiScale.scale(6), UiScale.scale(12), UiScale.scale(6), UiScale.scale(8)));
+            setIconTextGap(UiScale.scale(12));
         }
 
         @Override

@@ -44,8 +44,8 @@ final class ExtrasPanel extends JPanel {
     /** How long to wait for a running server to let go of a plugin during a reload. */
     static volatile long releaseWaitMs = 20_000;
 
-    private static final int ROW_HEIGHT = 60;
-    private static final int ICON_SIZE = 40;
+    private static final int ROW_HEIGHT = UiScale.scale(60);
+    private static final int ICON_SIZE = UiScale.scale(40);
     private static final String KEPT_OPEN = "The server kept the file open.";
 
     private final ServerInstance server;
@@ -87,7 +87,7 @@ final class ExtrasPanel extends JPanel {
         this.folder = ModFolder.folderOf(server.profile());
         this.noun = type.extrasFolder().substring(0, type.extrasFolder().length() - 1);
         setOpaque(false);
-        setBorder(BorderFactory.createEmptyBorder(14, 0, 0, 0));
+        setBorder(BorderFactory.createEmptyBorder(UiScale.scale(14), 0, 0, 0));
 
         reloadTimer = new Timer(reloadDelayMs, e -> reloadNow());
         reloadTimer.setRepeats(false);
@@ -102,7 +102,7 @@ final class ExtrasPanel extends JPanel {
         find.setToolTipText("Search " + (type.reloadsPlugins() ? "Hangar" : "Modrinth") + " and install " + type.extrasFolder() + " from it");
         find.addActionListener(e -> showBrowse(null));
 
-        JPanel tools = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        JPanel tools = new JPanel(new FlowLayout(FlowLayout.RIGHT, UiScale.scale(8), 0));
         tools.setOpaque(false);
         tools.add(new JLabel("Filter:"));
         tools.add(filter);
@@ -115,17 +115,17 @@ final class ExtrasPanel extends JPanel {
             tools.add(pack);
         }
 
-        JPanel titleRow = new JPanel(new BorderLayout(10, 0));
+        JPanel titleRow = new JPanel(new BorderLayout(UiScale.scale(10), 0));
         titleRow.setOpaque(false);
         titleRow.add(Theme.heading(type.extrasTitle(), 17), BorderLayout.WEST);
         titleRow.add(tools, BorderLayout.EAST);
 
-        JPanel notes = new JPanel(new java.awt.GridLayout(0, 1, 0, 2));
+        JPanel notes = new JPanel(new java.awt.GridLayout(0, 1, 0, UiScale.scale(2)));
         notes.setOpaque(false);
         notes.add(summary);
         notes.add(mode);
 
-        JPanel top = new JPanel(new BorderLayout(0, 4));
+        JPanel top = new JPanel(new BorderLayout(0, UiScale.scale(4)));
         top.setOpaque(false);
         top.add(titleRow, BorderLayout.NORTH);
         top.add(notes, BorderLayout.CENTER);
@@ -141,8 +141,8 @@ final class ExtrasPanel extends JPanel {
         scroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
         scroll.getVerticalScrollBar().setUnitIncrement(ROW_HEIGHT);
 
-        status.setFont(status.getFont().deriveFont(12f));
-        Card card = new Card(new BorderLayout(0, 12));
+        status.setFont(status.getFont().deriveFont(UiScale.scale(12f)));
+        Card card = new Card(new BorderLayout(0, UiScale.scale(12)));
         card.add(top, BorderLayout.NORTH);
         card.add(scroll, BorderLayout.CENTER);
         card.add(status, BorderLayout.SOUTH);
@@ -530,12 +530,12 @@ final class ExtrasPanel extends JPanel {
             shown++;
         }
         if (shown == 0) {
-            JLabel none = new JLabel("<html><body style='width: 420px'>" + (entries.isEmpty()
+            JLabel none = new JLabel("<html><body style='width: " + UiScale.scale(420) + "px'>" + (entries.isEmpty()
                     ? "No " + type.extrasFolder() + " yet. Put .jar files in the " + type.extrasFolder()
                     + " folder (\"Open " + type.extrasFolder() + "\", top right) and they show up here."
                     : "Nothing matches the filter.") + "</body></html>");
             none.setForeground(Theme.MUTED);
-            none.setBorder(BorderFactory.createEmptyBorder(14, 14, 14, 14));
+            none.setBorder(BorderFactory.createEmptyBorder(UiScale.scale(14), UiScale.scale(14), UiScale.scale(14), UiScale.scale(14)));
             rows.add(none);
         }
         long off = entries.stream().filter(e -> !e.enabled()).count();
@@ -574,12 +574,12 @@ final class ExtrasPanel extends JPanel {
         private static final long serialVersionUID = 1L;
 
         Row(ModFolder.Entry e) {
-            super(new BorderLayout(12, 0));
+            super(new BorderLayout(UiScale.scale(12), 0));
             setOpaque(false);
             setBorder(BorderFactory.createCompoundBorder(
-                    BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.BORDER),
-                    BorderFactory.createEmptyBorder(6, 12, 6, 10)));
-            setPreferredSize(new Dimension(10, ROW_HEIGHT));
+                    BorderFactory.createMatteBorder(0, 0, UiScale.scale(1), 0, Theme.BORDER),
+                    BorderFactory.createEmptyBorder(UiScale.scale(6), UiScale.scale(12), UiScale.scale(6), UiScale.scale(10))));
+            setPreferredSize(new Dimension(UiScale.scale(10), ROW_HEIGHT));
             setMinimumSize(new Dimension(0, ROW_HEIGHT));
             setMaximumSize(new Dimension(Integer.MAX_VALUE, ROW_HEIGHT));
             setAlignmentX(LEFT_ALIGNMENT);
@@ -597,14 +597,14 @@ final class ExtrasPanel extends JPanel {
                     + escape(e.title()) + "</span></b>"
                     + (info.version().isEmpty() ? "" : "  <span style='color:#8a929e'>" + escape(info.version()) + "</span>")
                     + "</span></html>");
-            title.setIcon(Icons.dot(waiting ? Theme.WARN : e.enabled() ? Theme.OK : new java.awt.Color(0x6b6f76), 9));
-            title.setIconTextGap(8);
+            title.setIcon(Icons.dot(waiting ? Theme.WARN : e.enabled() ? Theme.OK : new java.awt.Color(0x6b6f76), UiScale.scale(9)));
+            title.setIconTextGap(UiScale.scale(8));
             String detail = e.jarName() + (info.description().isEmpty() ? "" : "  -  " + info.description());
             JLabel sub = new ClippedLabel(detail);
             sub.setForeground(Theme.MUTED);
-            sub.setFont(sub.getFont().deriveFont(11.5f));
+            sub.setFont(sub.getFont().deriveFont(UiScale.scale(11.5f)));
 
-            JPanel text = new JPanel(new java.awt.GridLayout(0, 1, 0, 3));
+            JPanel text = new JPanel(new java.awt.GridLayout(0, 1, 0, UiScale.scale(3)));
             text.setOpaque(false);
             text.add(title);
             text.add(sub);
@@ -618,8 +618,8 @@ final class ExtrasPanel extends JPanel {
             String tagText = atReload ? "turns off at the reload" : atStop ? "turns off when the server stops" : e.enabled() ? "" : "Disabled";
             JLabel tag = new JLabel(tagText, JLabel.RIGHT);
             tag.setForeground(waiting ? Theme.WARN : Theme.MUTED);
-            tag.setFont(tag.getFont().deriveFont(11.5f));
-            fixSize(tag, 190, 20);
+            tag.setFont(tag.getFont().deriveFont(UiScale.scale(11.5f)));
+            fixSize(tag, UiScale.scale(190), UiScale.scale(20));
 
             ThemedButton button;
             if (waiting) {
@@ -637,13 +637,13 @@ final class ExtrasPanel extends JPanel {
                         : blockedTip());
                 button.addActionListener(ev -> toggle(e));
             }
-            fixSize(button, 92, 32);
+            fixSize(button, UiScale.scale(92), UiScale.scale(32));
 
             JPanel east = new JPanel();
             east.setOpaque(false);
             east.setLayout(new BoxLayout(east, BoxLayout.X_AXIS));
             east.add(tag);
-            east.add(Box.createHorizontalStrut(10));
+            east.add(Box.createHorizontalStrut(UiScale.scale(10)));
             east.add(button);
 
             ModTile tile = new ModTile(e.title(), ICON_SIZE);

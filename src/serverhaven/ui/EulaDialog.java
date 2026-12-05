@@ -36,7 +36,7 @@ public final class EulaDialog {
 
         String whose = serverName == null ? "this server's eula.txt" : "the eula.txt of <b>" + escape(serverName) + "</b>";
         JLabel title = Theme.heading("Accept the Minecraft EULA", 17);
-        JLabel body = new JLabel("<html><body style='width: 380px'>Mojang requires everyone who runs a Minecraft server "
+        JLabel body = new JLabel("<html><body style='width: " + UiScale.scale(380) + "px'>Mojang requires everyone who runs a Minecraft server "
                 + "to agree to the Minecraft End User License Agreement. The server won't start until you do.<br><br>"
                 + "Accepting writes <b>eula=true</b> into " + whose + ".</body></html>");
         body.setForeground(Theme.TEXT);
@@ -61,22 +61,22 @@ public final class EulaDialog {
         for (JLabel l : new JLabel[] {title, body}) {
             l.setAlignmentX(Component.LEFT_ALIGNMENT);
             top.add(l);
-            top.add(Box.createVerticalStrut(12));
+            top.add(Box.createVerticalStrut(UiScale.scale(12)));
         }
         read.setAlignmentX(Component.LEFT_ALIGNMENT);
         agree.setAlignmentX(Component.LEFT_ALIGNMENT);
         top.add(read);
-        top.add(Box.createVerticalStrut(14));
+        top.add(Box.createVerticalStrut(UiScale.scale(14)));
         top.add(agree);
 
-        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, UiScale.scale(8), 0));
         buttons.setOpaque(false);
         buttons.add(decline);
         buttons.add(accept);
 
-        JPanel root = new JPanel(new BorderLayout(0, 18));
+        JPanel root = new JPanel(new BorderLayout(0, UiScale.scale(18)));
         root.setBackground(Theme.CARD);
-        root.setBorder(BorderFactory.createEmptyBorder(22, 24, 18, 24));
+        root.setBorder(BorderFactory.createEmptyBorder(UiScale.scale(22), UiScale.scale(24), UiScale.scale(18), UiScale.scale(24)));
         root.add(top, BorderLayout.CENTER);
         root.add(buttons, BorderLayout.SOUTH);
 

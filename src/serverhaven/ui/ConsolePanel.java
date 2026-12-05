@@ -48,7 +48,7 @@ import java.util.concurrent.atomic.AtomicReference;
 /** Live server log with filtering, a command line, and the list of players who are online. */
 final class ConsolePanel extends JPanel {
     private static final int MAX_LINES = 4000;
-    private static final int PLAYER_ROW_HEIGHT = 36;
+    private static final int PLAYER_ROW_HEIGHT = UiScale.scale(36);
     private static final String STOPPED_HINT = "Start the server to send commands";
 
     private enum Level { INFO, WARN, ERROR, ECHO, SYSTEM }
@@ -99,16 +99,16 @@ final class ConsolePanel extends JPanel {
     }
 
     ConsolePanel(ServerInstance server) {
-        super(new BorderLayout(0, 10));
+        super(new BorderLayout(0, UiScale.scale(10)));
         this.server = server;
         setOpaque(false);
-        setBorder(BorderFactory.createEmptyBorder(14, 0, 0, 0));
+        setBorder(BorderFactory.createEmptyBorder(UiScale.scale(14), 0, 0, 0));
 
         pane.setEditable(false);
-        pane.setFont(Theme.MONO.deriveFont(13f));
+        pane.setFont(Theme.MONO.deriveFont(UiScale.scale(13f)));
         pane.setBackground(Theme.FIELD);
         pane.setForeground(Theme.TEXT);
-        pane.setMargin(new java.awt.Insets(8, 10, 8, 10));
+        pane.setMargin(UiScale.insets(8, 10, 8, 10));
         scroll.setBorder(BorderFactory.createLineBorder(Theme.BORDER));
         scroll.getVerticalScrollBar().setUnitIncrement(24);
         buildStyles();
@@ -183,14 +183,14 @@ final class ConsolePanel extends JPanel {
         copy.addActionListener(e -> Toolkit.getDefaultToolkit().getSystemClipboard()
                 .setContents(new StringSelection(pane.getText().replace("\r", "")), null));
 
-        JPanel left = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 8, 0));
+        JPanel left = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, UiScale.scale(8), 0));
         left.setOpaque(false);
         left.add(new JLabel("Filter:"));
         left.add(filterField);
         left.add(levelBox);
         left.add(autoScroll);
 
-        JPanel right = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT, 8, 0));
+        JPanel right = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT, UiScale.scale(8), 0));
         right.setOpaque(false);
         right.add(copy);
         right.add(clear);
@@ -221,19 +221,19 @@ final class ConsolePanel extends JPanel {
         reload.setToolTipText(server.profile().type().reloadsPlugins()
                 ? "Reloads the plugins and their settings (/reload confirm). A plugin that misbehaves after a reload needs a restart."
                 : "Reloads data packs and functions (/reload).");
-        JPanel quick = new JPanel(new GridLayout(0, 1, 0, 6));
+        JPanel quick = new JPanel(new GridLayout(0, 1, 0, UiScale.scale(6)));
         quick.setOpaque(false);
         quick.add(save);
         quick.add(day);
         quick.add(weather);
         quick.add(reload);
 
-        JPanel side = new JPanel(new BorderLayout(0, 8));
+        JPanel side = new JPanel(new BorderLayout(0, UiScale.scale(8)));
         side.setOpaque(false);
-        side.setPreferredSize(new Dimension(300, 10));
+        side.setPreferredSize(UiScale.dim(300, 10));
         side.add(playerHeader, BorderLayout.NORTH);
         side.add(playerScroll, BorderLayout.CENTER);
-        JPanel south = new JPanel(new BorderLayout(0, 14));
+        JPanel south = new JPanel(new BorderLayout(0, UiScale.scale(14)));
         south.setOpaque(false);
         south.add(quick, BorderLayout.NORTH);
         south.add(buildAutoRestart(), BorderLayout.SOUTH);
@@ -241,7 +241,7 @@ final class ConsolePanel extends JPanel {
 
         JPanel wrap = new JPanel(new BorderLayout());
         wrap.setOpaque(false);
-        wrap.setBorder(BorderFactory.createEmptyBorder(0, 12, 0, 0));
+        wrap.setBorder(BorderFactory.createEmptyBorder(0, UiScale.scale(12), 0, 0));
         wrap.add(side);
         return wrap;
     }
@@ -259,17 +259,17 @@ final class ConsolePanel extends JPanel {
         autoRestart.addActionListener(e -> applyAutoRestart());
         autoRestartEvery.addActionListener(e -> applyAutoRestart());
 
-        JPanel row = new JPanel(new BorderLayout(10, 0));
+        JPanel row = new JPanel(new BorderLayout(UiScale.scale(10), 0));
         row.setOpaque(false);
         row.add(autoRestart, BorderLayout.WEST);
         row.add(autoRestartEvery, BorderLayout.CENTER);
 
-        JPanel hints = new JPanel(new GridLayout(0, 1, 0, 2));
+        JPanel hints = new JPanel(new GridLayout(0, 1, 0, UiScale.scale(2)));
         hints.setOpaque(false);
         hints.add(autoRestartHint);
         hints.add(autoRestartNote);
 
-        JPanel block = new JPanel(new BorderLayout(0, 6));
+        JPanel block = new JPanel(new BorderLayout(0, UiScale.scale(6)));
         block.setOpaque(false);
         block.add(row, BorderLayout.NORTH);
         block.add(hints, BorderLayout.CENTER);
@@ -354,8 +354,8 @@ final class ConsolePanel extends JPanel {
     private JPanel buildInputBar() {
         JLabel prompt = new JLabel(">");
         prompt.setForeground(Theme.ACCENT);
-        prompt.setFont(Theme.MONO.deriveFont(java.awt.Font.BOLD, 15f));
-        input.setFont(Theme.MONO.deriveFont(13f));
+        prompt.setFont(Theme.MONO.deriveFont(java.awt.Font.BOLD, UiScale.scale(15f)));
+        input.setFont(Theme.MONO.deriveFont(UiScale.scale(13f)));
 
         input.addActionListener(e -> sendCommand());
         sendButton.addActionListener(e -> sendCommand());
@@ -374,7 +374,7 @@ final class ConsolePanel extends JPanel {
             }
         });
 
-        JPanel bar = new JPanel(new BorderLayout(8, 0));
+        JPanel bar = new JPanel(new BorderLayout(UiScale.scale(8), 0));
         bar.setOpaque(false);
         bar.add(prompt, BorderLayout.WEST);
         bar.add(input, BorderLayout.CENTER);
@@ -431,7 +431,7 @@ final class ConsolePanel extends JPanel {
         if (players.isEmpty()) {
             JLabel none = new JLabel("Nobody is online.");
             none.setForeground(Theme.MUTED);
-            none.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+            none.setBorder(BorderFactory.createEmptyBorder(UiScale.scale(10), UiScale.scale(10), UiScale.scale(10), UiScale.scale(10)));
             playerRows.add(none);
         }
         for (String name : players) {
@@ -461,26 +461,26 @@ final class ConsolePanel extends JPanel {
         private static final long serialVersionUID = 1L;
 
         PlayerRow(String name, boolean operator) {
-            super(new BorderLayout(6, 0));
+            super(new BorderLayout(UiScale.scale(6), 0));
             setOpaque(false);
             setBorder(BorderFactory.createCompoundBorder(
                     BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.BORDER),
-                    BorderFactory.createEmptyBorder(0, 10, 0, 6)));
-            setPreferredSize(new Dimension(10, PLAYER_ROW_HEIGHT));
+                    BorderFactory.createEmptyBorder(0, UiScale.scale(10), 0, UiScale.scale(6))));
+            setPreferredSize(new Dimension(UiScale.scale(10), PLAYER_ROW_HEIGHT));
             setMinimumSize(new Dimension(0, PLAYER_ROW_HEIGHT));
             setMaximumSize(new Dimension(Integer.MAX_VALUE, PLAYER_ROW_HEIGHT));
             setAlignmentX(LEFT_ALIGNMENT);
 
             JLabel label = new ClippedLabel(name);
             label.setForeground(Theme.TEXT);
-            label.setIcon(Icons.dot(operator ? Theme.WARN : Theme.OK, 9));
-            label.setIconTextGap(7);
+            label.setIcon(Icons.dot(operator ? Theme.WARN : Theme.OK, UiScale.scale(9)));
+            label.setIconTextGap(UiScale.scale(7));
             label.setToolTipText(name + (operator ? " (operator)" : "") + " - right-click for more");
 
             JPanel buttons = new JPanel(new java.awt.GridBagLayout());
             buttons.setOpaque(false);
             java.awt.GridBagConstraints at = new java.awt.GridBagConstraints();
-            at.insets = new java.awt.Insets(0, 2, 0, 2);
+            at.insets = UiScale.insets(0, 2, 0, 2);
             ThemedButton op = rowButton(operator ? "De-op" : "OP", ThemedButton.Kind.DEFAULT,
                     operator ? "Take away " + name + "'s operator powers" : "Make " + name + " an operator");
             op.addActionListener(e -> {
@@ -529,8 +529,8 @@ final class ConsolePanel extends JPanel {
 
     private static ThemedButton rowButton(String text, ThemedButton.Kind kind, String tooltip) {
         ThemedButton b = new ThemedButton(text, kind);
-        b.setBorder(BorderFactory.createEmptyBorder(3, 8, 3, 8));
-        b.setFont(b.getFont().deriveFont(11.5f));
+        b.setBorder(BorderFactory.createEmptyBorder(UiScale.scale(3), UiScale.scale(8), UiScale.scale(3), UiScale.scale(8)));
+        b.setFont(b.getFont().deriveFont(UiScale.scale(11.5f)));
         b.setToolTipText(tooltip);
         return b;
     }

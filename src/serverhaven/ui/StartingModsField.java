@@ -44,7 +44,7 @@ final class StartingModsField extends JPanel {
     /** A pack with at least this many mods usually doesn't fit in the form's default memory. */
     private static final int BIG_PACK = 60;
     private static final int ENOUGH_FOR_BIG_PACK_MB = 4096;
-    private static final int ICON_SIZE = 24;
+    private static final int ICON_SIZE = UiScale.scale(24);
 
     /** Test hooks: when set, these are used instead of showing a file chooser. */
     static volatile Path testPack;
@@ -78,7 +78,7 @@ final class StartingModsField extends JPanel {
     private final JTextArea note = new WrappedHint();
 
     StartingModsField(Host host) {
-        super(new BorderLayout(0, 6));
+        super(new BorderLayout(0, UiScale.scale(6)));
         this.host = host;
         setOpaque(false);
 
@@ -90,7 +90,7 @@ final class StartingModsField extends JPanel {
         filesButton.addActionListener(e -> chooseFiles());
 
         // One under the other: the form's column is too narrow to hold them side by side.
-        JPanel stack = new JPanel(new GridLayout(0, 1, 0, 6));
+        JPanel stack = new JPanel(new GridLayout(0, 1, 0, UiScale.scale(6)));
         stack.setOpaque(false);
         stack.add(packButton);
         stack.add(findButton);
@@ -326,10 +326,11 @@ final class StartingModsField extends JPanel {
 
     /** One thing to be installed: its name over a short {@code detail}, and a button to take it off again. */
     private JPanel row(String title, String detail, String full, boolean warning, String iconUrl, Runnable remove) {
-        JPanel row = new JPanel(new BorderLayout(8, 0));
+        JPanel row = new JPanel(new BorderLayout(UiScale.scale(8), 0));
         row.setOpaque(false);
-        row.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.BORDER),
-                BorderFactory.createEmptyBorder(3, 0, 3, 0)));
+        row.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(0, 0, UiScale.scale(1), 0, Theme.BORDER),
+                BorderFactory.createEmptyBorder(UiScale.scale(3), 0, UiScale.scale(3), 0)));
         row.setAlignmentX(LEFT_ALIGNMENT);
 
         ModTile tile = new ModTile(title, ICON_SIZE);
@@ -355,7 +356,7 @@ final class StartingModsField extends JPanel {
         text.add(info);
 
         ThemedButton button = new ThemedButton("×", ThemedButton.Kind.DEFAULT);
-        button.setBorder(BorderFactory.createEmptyBorder(3, 9, 3, 9));
+        button.setBorder(BorderFactory.createEmptyBorder(UiScale.scale(3), UiScale.scale(9), UiScale.scale(3), UiScale.scale(9)));
         button.setToolTipText("Remove " + title);
         button.getAccessibleContext().setAccessibleName("Remove " + title);
         button.addActionListener(e -> {

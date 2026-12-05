@@ -33,9 +33,11 @@ import java.awt.image.BufferedImage;
 
 /** Lets the user pick which square part of a picture becomes the icon. */
 final class IconCropDialog {
-    private static final int VIEW_WIDTH = 440;
-    private static final int VIEW_HEIGHT = 340;
+    private static final int VIEW_WIDTH = UiScale.scale(440);
+    private static final int VIEW_HEIGHT = UiScale.scale(340);
+    // A source-image budget, not a screen size - stays as it is regardless of UiScale.
     private static final int PREVIEW_SOURCE_SIDE = 768;
+    // The smallest crop square, in the source image's own pixels - not a screen size either.
     private static final int MIN_SIDE = 16;
 
     private IconCropDialog() {}
@@ -65,8 +67,8 @@ final class IconCropDialog {
         JSlider size = new JSlider(minSide, shortSide, start.width);
         size.setEnabled(shortSide > minSide);
         size.setOpaque(false);
-        IconPreview big = new IconPreview(ServerIcon.SIZE * 3);
-        IconPreview actual = new IconPreview(ServerIcon.SIZE);
+        IconPreview big = new IconPreview(UiScale.scale(ServerIcon.SIZE * 3));
+        IconPreview actual = new IconPreview(UiScale.scale(ServerIcon.SIZE));
 
         boolean[] syncing = {false};
         Runnable update = () -> {
@@ -93,13 +95,13 @@ final class IconCropDialog {
         JLabel title = Theme.heading("Crop the icon", 17);
         JLabel help = Theme.hint("Drag the square over the part to keep. Use the slider or mouse wheel to resize it.");
 
-        JPanel sizeRow = new JPanel(new BorderLayout(12, 0));
+        JPanel sizeRow = new JPanel(new BorderLayout(UiScale.scale(12), 0));
         sizeRow.setOpaque(false);
         JLabel sizeLabel = new JLabel("Size");
         sizeLabel.setForeground(Theme.TEXT);
         sizeRow.add(sizeLabel, BorderLayout.WEST);
         sizeRow.add(size, BorderLayout.CENTER);
-        JPanel left = new JPanel(new BorderLayout(0, 10));
+        JPanel left = new JPanel(new BorderLayout(0, UiScale.scale(10)));
         left.setOpaque(false);
         left.add(view, BorderLayout.CENTER);
         left.add(sizeRow, BorderLayout.SOUTH);
@@ -112,12 +114,12 @@ final class IconCropDialog {
         addLeft(right, Theme.hint("Actual size"), 6);
         addLeft(right, actual, 0);
 
-        JPanel middle = new JPanel(new BorderLayout(20, 0));
+        JPanel middle = new JPanel(new BorderLayout(UiScale.scale(20), 0));
         middle.setOpaque(false);
         middle.add(left, BorderLayout.CENTER);
         middle.add(right, BorderLayout.EAST);
 
-        JPanel top = new JPanel(new BorderLayout(0, 4));
+        JPanel top = new JPanel(new BorderLayout(0, UiScale.scale(4)));
         top.setOpaque(false);
         top.add(title, BorderLayout.NORTH);
         top.add(help, BorderLayout.CENTER);
@@ -135,7 +137,7 @@ final class IconCropDialog {
             result[0] = new Result(view.crop());
             dialog.dispose();
         });
-        JPanel right2 = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        JPanel right2 = new JPanel(new FlowLayout(FlowLayout.RIGHT, UiScale.scale(8), 0));
         right2.setOpaque(false);
         right2.add(cancel);
         right2.add(crop);
@@ -144,9 +146,9 @@ final class IconCropDialog {
         buttons.add(whole, BorderLayout.WEST);
         buttons.add(right2, BorderLayout.EAST);
 
-        JPanel root = new JPanel(new BorderLayout(0, 16));
+        JPanel root = new JPanel(new BorderLayout(0, UiScale.scale(16)));
         root.setBackground(Theme.CARD);
-        root.setBorder(BorderFactory.createEmptyBorder(22, 24, 18, 24));
+        root.setBorder(BorderFactory.createEmptyBorder(UiScale.scale(22), UiScale.scale(24), UiScale.scale(18), UiScale.scale(24)));
         root.add(top, BorderLayout.NORTH);
         root.add(middle, BorderLayout.CENTER);
         root.add(buttons, BorderLayout.SOUTH);
@@ -167,13 +169,14 @@ final class IconCropDialog {
         c.setAlignmentX(Component.LEFT_ALIGNMENT);
         panel.add(c);
         if (gapAfter > 0) {
-            panel.add(Box.createVerticalStrut(gapAfter));
+            panel.add(Box.createVerticalStrut(UiScale.scale(gapAfter)));
         }
     }
 
     /** The picture with a movable square over it. */
     static final class CropView extends JComponent {
-        private static final int MARGIN = 10;
+        private static final int MARGIN = UiScale.scale(10);
+        private static final int RADIUS = UiScale.scale(10);
 
         private final BufferedImage image;
         private Rectangle crop;
@@ -290,7 +293,7 @@ final class IconCropDialog {
             Graphics2D g2 = (Graphics2D) g.create();
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             g2.setColor(Theme.FIELD);
-            g2.fillRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 10, 10);
+            g2.fillRoundRect(0, 0, getWidth() - 1, getHeight() - 1, RADIUS, RADIUS);
 
             double scale = scale();
             int x = originX();
@@ -320,22 +323,22 @@ final class IconCropDialog {
             g2.setComposite(AlphaComposite.SrcOver);
 
             g2.setColor(new Color(255, 255, 255, 70));
-            g2.setStroke(new BasicStroke(1f));
+            g2.setStroke(new BasicStroke(UiScale.scale(1f)));
             for (int i = 1; i <= 2; i++) {
                 g2.drawLine(cx + side * i / 3, cy, cx + side * i / 3, cy + side);
                 g2.drawLine(cx, cy + side * i / 3, cx + side, cy + side * i / 3);
             }
             g2.setColor(Theme.ACCENT);
-            g2.setStroke(new BasicStroke(2f));
+            g2.setStroke(new BasicStroke(UiScale.scale(2f)));
             g2.drawRect(cx, cy, side, side);
             g2.setColor(Theme.BORDER);
-            g2.setStroke(new BasicStroke(1f));
-            g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 10, 10);
+            g2.setStroke(new BasicStroke(UiScale.scale(1f)));
+            g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, RADIUS, RADIUS);
             g2.dispose();
         }
 
         private static void paintBackdrop(Graphics2D g2, int x, int y, int width, int height) {
-            int tile = 10;
+            int tile = UiScale.scale(10);
             for (int ty = 0; ty * tile < height; ty++) {
                 for (int tx = 0; tx * tile < width; tx++) {
                     g2.setColor((tx + ty) % 2 == 0 ? new Color(0x2f343c) : new Color(0x242830));

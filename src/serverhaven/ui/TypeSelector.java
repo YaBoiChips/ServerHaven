@@ -26,7 +26,7 @@ final class TypeSelector extends JPanel {
     private final transient Consumer<ServerType> changed;
 
     TypeSelector(Consumer<ServerType> onChange) {
-        super(new GridLayout(2, 3, 8, 8));
+        super(new GridLayout(2, 3, UiScale.scale(8), UiScale.scale(8)));
         this.changed = onChange;
         setOpaque(false);
         ButtonGroup group = new ButtonGroup();
@@ -75,7 +75,7 @@ final class TypeSelector extends JPanel {
             setBorderPainted(false);
             setFocusPainted(false);
             setOpaque(false);
-            setBorder(BorderFactory.createEmptyBorder(7, 10, 7, 10));
+            setBorder(BorderFactory.createEmptyBorder(UiScale.scale(7), UiScale.scale(10), UiScale.scale(7), UiScale.scale(10)));
             setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         }
 
@@ -97,14 +97,19 @@ final class TypeSelector extends JPanel {
                 fill = hover ? new Color(0x262c35) : Theme.FIELD;
                 edge = hover ? new Color(0x4a525e) : Theme.BORDER;
             }
+            int radius = UiScale.scale(8);
             g2.setColor(fill);
-            g2.fillRoundRect(0, 0, w, h, 8, 8);
+            g2.fillRoundRect(0, 0, w, h, radius, radius);
             g2.setColor(edge);
-            g2.drawRoundRect(0, 0, w - 1, h - 1, 8, 8);
+            g2.drawRoundRect(0, 0, w - 1, h - 1, radius, radius);
             if (isFocusOwner()) {
-                g2.setStroke(new BasicStroke(1f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 10f, new float[] {2f, 2f}, 0f));
+                float dash = UiScale.scale(2f);
+                g2.setStroke(new BasicStroke(UiScale.scale(1f), BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER,
+                        UiScale.scale(10f), new float[] {dash, dash}, 0f));
                 g2.setColor(new Color(255, 255, 255, 120));
-                g2.drawRoundRect(3, 3, w - 7, h - 7, 5, 5);
+                int inset = UiScale.scale(3);
+                int focusRadius = UiScale.scale(5);
+                g2.drawRoundRect(inset, inset, w - inset * 2 - 1, h - inset * 2 - 1, focusRadius, focusRadius);
             }
             g2.dispose();
 

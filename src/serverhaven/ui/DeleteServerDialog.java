@@ -33,7 +33,7 @@ import java.util.List;
 
 /** Deleting a server for good. */
 final class DeleteServerDialog {
-    private static final int WIDTH = 410;
+    private static final int WIDTH = UiScale.scale(410);
 
     private DeleteServerDialog() {}
 
@@ -80,7 +80,7 @@ final class DeleteServerDialog {
         saveTo.setToolTipText(saveIn[0].toString());
         ThemedButton change = new ThemedButton("Change...", ThemedButton.Kind.DEFAULT);
         change.setToolTipText("Choose where the zip is saved");
-        JPanel saveRow = new JPanel(new BorderLayout(8, 0));
+        JPanel saveRow = new JPanel(new BorderLayout(UiScale.scale(8), 0));
         saveRow.setOpaque(false);
         saveRow.add(new JLabel("Save it in:"), BorderLayout.WEST);
         saveRow.add(saveTo, BorderLayout.CENTER);
@@ -136,23 +136,23 @@ final class DeleteServerDialog {
         JPanel top = new JPanel();
         top.setOpaque(false);
         top.setLayout(new BoxLayout(top, BoxLayout.Y_AXIS));
-        addRow(top, title, 10);
-        addRow(top, body, 4);
-        addRow(top, where, 16);
-        addRow(top, keep, 2);
-        addRow(top, keepNote, 8);
-        addRow(top, saveRow, 18);
-        addRow(top, prompt, 6);
+        addRow(top, title, UiScale.scale(10));
+        addRow(top, body, UiScale.scale(4));
+        addRow(top, where, UiScale.scale(16));
+        addRow(top, keep, UiScale.scale(2));
+        addRow(top, keepNote, UiScale.scale(8));
+        addRow(top, saveRow, UiScale.scale(18));
+        addRow(top, prompt, UiScale.scale(6));
         addRow(top, typed, 0);
 
-        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, UiScale.scale(8), 0));
         buttons.setOpaque(false);
         buttons.add(cancel);
         buttons.add(delete);
 
-        JPanel root = new JPanel(new BorderLayout(0, 18));
+        JPanel root = new JPanel(new BorderLayout(0, UiScale.scale(18)));
         root.setBackground(Theme.CARD);
-        root.setBorder(BorderFactory.createEmptyBorder(22, 24, 18, 24));
+        root.setBorder(BorderFactory.createEmptyBorder(UiScale.scale(22), UiScale.scale(24), UiScale.scale(18), UiScale.scale(24)));
         root.add(top, BorderLayout.CENTER);
         root.add(buttons, BorderLayout.SOUTH);
 
@@ -206,9 +206,9 @@ final class DeleteServerDialog {
         buttons.setOpaque(false);
         buttons.add(cancel);
 
-        JPanel root = new JPanel(new BorderLayout(0, 12));
+        JPanel root = new JPanel(new BorderLayout(0, UiScale.scale(12)));
         root.setBackground(Theme.CARD);
-        root.setBorder(BorderFactory.createEmptyBorder(20, 24, 16, 24));
+        root.setBorder(BorderFactory.createEmptyBorder(UiScale.scale(20), UiScale.scale(24), UiScale.scale(16), UiScale.scale(24)));
         root.add(message, BorderLayout.NORTH);
         root.add(bar, BorderLayout.CENTER);
         root.add(buttons, BorderLayout.SOUTH);
@@ -217,7 +217,7 @@ final class DeleteServerDialog {
         busy.setContentPane(root);
         busy.setDefaultCloseOperation(JDialog.DO_NOTHING_ON_CLOSE);
         busy.setResizable(false);
-        root.setPreferredSize(new java.awt.Dimension(380, root.getPreferredSize().height));
+        root.setPreferredSize(new java.awt.Dimension(UiScale.scale(380), root.getPreferredSize().height));
         busy.pack();
         busy.setLocationRelativeTo(owner);
 
@@ -284,10 +284,11 @@ final class DeleteServerDialog {
         }
     }
 
+    /** {@code size} is the point size at the design baseline - it is scaled here. */
     private static JLabel text(String html, java.awt.Color color, float size) {
         JLabel l = new JLabel("<html><body style='width: " + WIDTH + "px'>" + html + "</body></html>");
         l.setForeground(color);
-        l.setFont(l.getFont().deriveFont(size));
+        l.setFont(l.getFont().deriveFont(UiScale.scale(size)));
         return l;
     }
 

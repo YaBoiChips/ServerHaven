@@ -32,15 +32,15 @@ final class WhitelistPanel extends JPanel {
         super(new BorderLayout());
         this.server = server;
         setOpaque(false);
-        setBorder(BorderFactory.createEmptyBorder(14, 0, 0, 0));
+        setBorder(BorderFactory.createEmptyBorder(UiScale.scale(14), 0, 0, 0));
         refreshSoon.setRepeats(false);
 
         editor.setHandlers(this::addPlayers, this::removePlayers);
         enabled.setOpaque(false);
         enabled.addActionListener(e -> toggle());
-        status.setFont(status.getFont().deriveFont(12f));
+        status.setFont(status.getFont().deriveFont(UiScale.scale(12f)));
 
-        JPanel top = new JPanel(new BorderLayout(0, 4));
+        JPanel top = new JPanel(new BorderLayout(0, UiScale.scale(4)));
         top.setOpaque(false);
         top.add(Theme.heading("Whitelist", 17), BorderLayout.NORTH);
         top.add(enabled, BorderLayout.CENTER);
@@ -50,7 +50,7 @@ final class WhitelistPanel extends JPanel {
         bottom.setOpaque(false);
         bottom.add(status, BorderLayout.WEST);
 
-        Card card = new Card(new BorderLayout(0, 14));
+        Card card = new Card(new BorderLayout(0, UiScale.scale(14)));
         card.add(top, BorderLayout.NORTH);
         card.add(editor, BorderLayout.CENTER);
         card.add(bottom, BorderLayout.SOUTH);

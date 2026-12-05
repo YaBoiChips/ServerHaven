@@ -148,15 +148,15 @@ public final class OptionsFields {
         form.row("Game mode", comboBox(gameMode), "What new players start in.");
         form.row("Difficulty", comboBox(difficulty), "Mob damage and hunger. Peaceful: no hostile mobs.");
 
-        JPanel world = new JPanel(new BorderLayout(8, 0));
+        JPanel world = new JPanel(new BorderLayout(UiScale.scale(8), 0));
         world.setOpaque(false);
         world.add(levelName, BorderLayout.CENTER);
         world.add(browseWorld, BorderLayout.EAST);
         levelRow = form.row("World folder", world, WORLD_HINT);
 
-        JPanel pack = new JPanel(new BorderLayout(0, 6));
+        JPanel pack = new JPanel(new BorderLayout(0, UiScale.scale(6)));
         pack.setOpaque(false);
-        JPanel packButtons = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
+        JPanel packButtons = new JPanel(new FlowLayout(FlowLayout.LEFT, UiScale.scale(6), 0));
         packButtons.setOpaque(false);
         packButtons.add(packFolder);
         packButtons.add(packZip);
@@ -278,13 +278,13 @@ public final class OptionsFields {
         updateWorldRow();
         JProgressBar bar = new JProgressBar();
         bar.setIndeterminate(true);
-        JPanel body = new JPanel(new BorderLayout(0, 10));
-        body.setBorder(BorderFactory.createEmptyBorder(16, 20, 16, 20));
+        JPanel body = new JPanel(new BorderLayout(0, UiScale.scale(10)));
+        body.setBorder(BorderFactory.createEmptyBorder(UiScale.scale(16), UiScale.scale(20), UiScale.scale(16), UiScale.scale(20)));
         body.add(new JLabel("Copying \"" + source.getFileName() + "\"..."), BorderLayout.NORTH);
         body.add(bar, BorderLayout.CENTER);
         JDialog busy = new JDialog(SwingUtilities.getWindowAncestor(browseWorld), "Copying the world", Dialog.ModalityType.MODELESS);
         busy.setContentPane(body);
-        busy.setSize(new Dimension(340, 120));
+        busy.setSize(UiScale.dim(340, 120));
         busy.setLocationRelativeTo(browseWorld);
         busy.setVisible(true);
 
@@ -372,7 +372,7 @@ public final class OptionsFields {
     /** The optional "which java to run it with" row. */
     public void addJavaRow(Form form, boolean automatic) {
         javaAutomatic = automatic;
-        JPanel row = new JPanel(new BorderLayout(8, 0));
+        JPanel row = new JPanel(new BorderLayout(UiScale.scale(8), 0));
         row.setOpaque(false);
         browseJava.addActionListener(e -> {
             JFileChooser chooser = new JFileChooser();
@@ -562,22 +562,22 @@ public final class OptionsFields {
     private static JPanel comboBox(JComboBox<?> box) {
         JPanel p = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         p.setOpaque(false);
-        box.setPreferredSize(new Dimension(170, box.getPreferredSize().height));
+        box.setPreferredSize(new Dimension(UiScale.scale(170), box.getPreferredSize().height));
         p.add(box);
         return p;
     }
 
     private static ThemedButton smallButton(String text) {
         ThemedButton b = new ThemedButton(text, ThemedButton.Kind.DEFAULT);
-        b.setBorder(BorderFactory.createEmptyBorder(6, 10, 6, 10));
+        b.setBorder(BorderFactory.createEmptyBorder(UiScale.scale(6), UiScale.scale(10), UiScale.scale(6), UiScale.scale(10)));
         return b;
     }
 
     private static JPanel sliderRow(JSlider slider, JLabel value) {
         value.setForeground(Theme.TEXT);
         value.setHorizontalAlignment(JLabel.RIGHT);
-        value.setPreferredSize(new Dimension(74, value.getPreferredSize().height));
-        JPanel p = new JPanel(new BorderLayout(10, 0));
+        value.setPreferredSize(new Dimension(UiScale.scale(74), value.getPreferredSize().height));
+        JPanel p = new JPanel(new BorderLayout(UiScale.scale(10), 0));
         p.setOpaque(false);
         p.add(slider, BorderLayout.CENTER);
         p.add(value, BorderLayout.EAST);

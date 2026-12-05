@@ -20,7 +20,7 @@ final class TabBar extends JPanel {
     private int selected = -1;
 
     TabBar(IntConsumer onSelect, String... names) {
-        super(new FlowLayout(FlowLayout.LEFT, 6, 0));
+        super(new FlowLayout(FlowLayout.LEFT, UiScale.scale(6), 0));
         this.onSelect = onSelect;
         setOpaque(false);
         for (int i = 0; i < names.length; i++) {
@@ -57,7 +57,7 @@ final class TabBar extends JPanel {
             setBorderPainted(false);
             setFocusPainted(false);
             setOpaque(false);
-            setBorder(BorderFactory.createEmptyBorder(8, 14, 10, 14));
+            setBorder(BorderFactory.createEmptyBorder(UiScale.scale(8), UiScale.scale(14), UiScale.scale(10), UiScale.scale(14)));
             setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
             setSelectedLook(false);
         }
@@ -65,7 +65,7 @@ final class TabBar extends JPanel {
         void setSelectedLook(boolean active) {
             this.active = active;
             setForeground(active ? Theme.TEXT : Theme.MUTED);
-            setFont(getFont().deriveFont(active ? Font.BOLD : Font.PLAIN, 14f));
+            setFont(getFont().deriveFont(active ? Font.BOLD : Font.PLAIN, UiScale.scale(14f)));
             repaint();
         }
 
@@ -73,12 +73,14 @@ final class TabBar extends JPanel {
         protected void paintComponent(Graphics g) {
             super.paintComponent(g);
             Graphics2D g2 = (Graphics2D) g.create();
+            int inset = UiScale.scale(8);
+            int thickness = UiScale.scale(3);
             if (active) {
                 g2.setColor(Theme.ACCENT);
-                g2.fillRect(8, getHeight() - 3, getWidth() - 16, 3);
+                g2.fillRect(inset, getHeight() - thickness, getWidth() - inset * 2, thickness);
             } else if (getModel().isRollover()) {
                 g2.setColor(new Color(0x4a4d54));
-                g2.fillRect(8, getHeight() - 3, getWidth() - 16, 3);
+                g2.fillRect(inset, getHeight() - thickness, getWidth() - inset * 2, thickness);
             }
             g2.dispose();
         }

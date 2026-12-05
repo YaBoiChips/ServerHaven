@@ -16,9 +16,9 @@ import java.awt.Rectangle;
 /** A two-column "label : field" layout with an optional hint line under each field. */
 public final class Form extends JPanel implements Scrollable {
     private static final long serialVersionUID = 1L;
-    private static final int LABEL_WIDTH = 130;
-    private static final int ROW_GAP = 16;
-    private static final int CHECK_GAP = 10;
+    private static final int LABEL_WIDTH = UiScale.scale(130);
+    private static final int ROW_GAP = UiScale.scale(16);
+    private static final int CHECK_GAP = UiScale.scale(10);
 
     private final GridBagConstraints gc = new GridBagConstraints();
     private int row;
@@ -82,10 +82,10 @@ public final class Form extends JPanel implements Scrollable {
         gc.weighty = 0;
         gc.fill = GridBagConstraints.NONE;
         gc.anchor = GridBagConstraints.FIRST_LINE_START;
-        gc.insets = new Insets(top + 6, 0, 0, 16);
+        gc.insets = new Insets(top + UiScale.scale(6), 0, 0, UiScale.scale(16));
         add(l, gc);
 
-        JPanel box = new JPanel(new BorderLayout(0, 4)) {
+        JPanel box = new JPanel(new BorderLayout(0, UiScale.scale(4))) {
             private static final long serialVersionUID = 1L;
 
             @Override
@@ -129,7 +129,7 @@ public final class Form extends JPanel implements Scrollable {
         gc.weighty = 0;
         gc.fill = GridBagConstraints.NONE;
         gc.anchor = GridBagConstraints.LINE_START;
-        gc.insets = new Insets(top, 0, 0, 16);
+        gc.insets = new Insets(top, 0, 0, UiScale.scale(16));
         add(l, gc);
         gc.gridx = 1;
         gc.weightx = 1;
@@ -160,12 +160,12 @@ public final class Form extends JPanel implements Scrollable {
 
     @Override
     public int getScrollableUnitIncrement(Rectangle visible, int orientation, int direction) {
-        return 16;
+        return UiScale.scale(16);
     }
 
     @Override
     public int getScrollableBlockIncrement(Rectangle visible, int orientation, int direction) {
-        return Math.max(16, visible.height - 32);
+        return Math.max(UiScale.scale(16), visible.height - UiScale.scale(32));
     }
 
     @Override

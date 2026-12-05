@@ -48,9 +48,9 @@ final class BusyDialog {
         buttons.setOpaque(false);
         buttons.add(cancel);
 
-        JPanel root = new JPanel(new BorderLayout(0, 12));
+        JPanel root = new JPanel(new BorderLayout(0, UiScale.scale(12)));
         root.setBackground(Theme.CARD);
-        root.setBorder(BorderFactory.createEmptyBorder(20, 24, 16, 24));
+        root.setBorder(BorderFactory.createEmptyBorder(UiScale.scale(20), UiScale.scale(24), UiScale.scale(16), UiScale.scale(24)));
         root.add(message, BorderLayout.NORTH);
         root.add(bar, BorderLayout.CENTER);
         root.add(buttons, BorderLayout.SOUTH);
@@ -60,7 +60,7 @@ final class BusyDialog {
         dialog.setContentPane(root);
         dialog.setDefaultCloseOperation(JDialog.DO_NOTHING_ON_CLOSE);
         dialog.setResizable(false);
-        root.setPreferredSize(new Dimension(440, root.getPreferredSize().height));
+        root.setPreferredSize(new Dimension(UiScale.scale(440), root.getPreferredSize().height));
         dialog.pack();
         dialog.setLocationRelativeTo(owner);
 

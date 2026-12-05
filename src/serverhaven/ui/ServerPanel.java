@@ -64,12 +64,12 @@ final class ServerPanel extends JPanel {
     }
 
     ServerPanel(ServerInstance server, ServerManager manager, Runnable afterDelete) {
-        super(new BorderLayout(0, 14));
+        super(new BorderLayout(0, UiScale.scale(14)));
         this.server = server;
         this.manager = manager;
         this.afterDelete = afterDelete;
         setOpaque(false);
-        setBorder(BorderFactory.createEmptyBorder(22, 26, 22, 26));
+        setBorder(BorderFactory.createEmptyBorder(UiScale.scale(22), UiScale.scale(26), UiScale.scale(22), UiScale.scale(26)));
 
         console = new ConsolePanel(server);
         whitelist = new WhitelistPanel(server);
@@ -92,7 +92,7 @@ final class ServerPanel extends JPanel {
         body.setOpaque(false);
         JPanel tabRow = new JPanel(new BorderLayout());
         tabRow.setOpaque(false);
-        tabRow.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.BORDER));
+        tabRow.setBorder(BorderFactory.createMatteBorder(0, 0, UiScale.scale(1), 0, Theme.BORDER));
         tabRow.add(tabBar, BorderLayout.WEST);
         tabRow.add(buildFolderButtons(), BorderLayout.EAST);
         body.add(tabRow, BorderLayout.NORTH);
@@ -213,25 +213,25 @@ final class ServerPanel extends JPanel {
         JLabel title = Theme.heading(server.name(), 24);
         subtitle.setForeground(Theme.MUTED);
         status.setForeground(Theme.TEXT);
-        status.setIconTextGap(8);
+        status.setIconTextGap(UiScale.scale(8));
 
-        JPanel left = new JPanel(new BorderLayout(0, 4));
+        JPanel left = new JPanel(new BorderLayout(0, UiScale.scale(4)));
         left.setOpaque(false);
         left.add(title, BorderLayout.NORTH);
         left.add(subtitle, BorderLayout.CENTER);
         left.add(status, BorderLayout.SOUTH);
 
-        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, UiScale.scale(8), 0));
         buttons.setOpaque(false);
         buttons.add(start);
         buttons.add(stop);
         buttons.add(restart);
         buttons.add(kill);
-        buttons.add(Box.createHorizontalStrut(10));
+        buttons.add(Box.createHorizontalStrut(UiScale.scale(10)));
         buttons.add(update);
         buttons.add(delete);
 
-        JPanel header = new JPanel(new BorderLayout(16, 0));
+        JPanel header = new JPanel(new BorderLayout(UiScale.scale(16), 0));
         header.setOpaque(false);
         header.add(left, BorderLayout.CENTER);
         JPanel east = new JPanel(new BorderLayout());
@@ -283,7 +283,7 @@ final class ServerPanel extends JPanel {
 
     private void refreshStatus() {
         State s = server.state();
-        status.setIcon(Icons.dot(Icons.colorFor(s), 11));
+        status.setIcon(Icons.dot(Icons.colorFor(s), UiScale.scale(11)));
         status.setText(switch (s) {
             case STOPPED -> "Stopped" + autoRestartNote(s);
             case STARTING -> "Starting...  " + clockText(server.uptime());
@@ -369,7 +369,7 @@ final class ServerPanel extends JPanel {
 
     /** "Open folder", plus "Open plugins" / "Open mods" for servers that have one. */
     private JPanel buildFolderButtons() {
-        JPanel p = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 3));
+        JPanel p = new JPanel(new FlowLayout(FlowLayout.RIGHT, UiScale.scale(8), UiScale.scale(3)));
         p.setOpaque(false);
 
         ThemedButton folder = folderButton("Open folder", server.profile().dir());
@@ -391,9 +391,9 @@ final class ServerPanel extends JPanel {
 
     private static ThemedButton folderButton(String text, Path target) {
         ThemedButton b = new ThemedButton(text, ThemedButton.Kind.DEFAULT);
-        b.setIcon(Icons.folder(15, Theme.ACCENT));
-        b.setIconTextGap(8);
-        b.setBorder(BorderFactory.createEmptyBorder(5, 12, 5, 14));
+        b.setIcon(Icons.folder(UiScale.scale(15), Theme.ACCENT));
+        b.setIconTextGap(UiScale.scale(8));
+        b.setBorder(BorderFactory.createEmptyBorder(UiScale.scale(5), UiScale.scale(12), UiScale.scale(5), UiScale.scale(14)));
         b.setToolTipText(target.toString());
         return b;
     }
