@@ -59,6 +59,8 @@ when it finds a newer version, its update window opens the releases page for you
 Your servers, worlds and settings are kept in a `ServerHaven` folder in your home folder by default (`C:\Users\<you>\ServerHaven`
 on Windows, `~/ServerHaven` on Linux). Installing, updating and uninstalling Server Haven leave that folder alone.
 
+Drag a server up or down in the list to put your servers in the order you like.
+
 Minecraft servers need you to accept Mojang's EULA. Server Haven shows it and asks before it starts a server for the first time.
 
 ### Mods, plugins and data packs

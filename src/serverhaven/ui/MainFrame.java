@@ -37,7 +37,6 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -62,7 +61,7 @@ public final class MainFrame extends JFrame {
     private final ServerManager manager;
     /** Each entry is a {@link ServerInstance} or a {@link SetupJob}. */
     private final DefaultListModel<Object> listModel = new DefaultListModel<>();
-    private final JList<Object> serverList = new JList<>(listModel);
+    private final JList<Object> serverList = new ReorderList<>(listModel, this::reorder);
     private final CardLayout cards = new CardLayout();
     private final JPanel content = new JPanel(cards);
     private final SetupPanel setup;
@@ -280,8 +279,22 @@ public final class MainFrame extends JFrame {
     }
 
     private static String entryName(Object entry) {
-        String name = entry instanceof SetupJob job ? job.name() : ((ServerInstance) entry).name();
-        return name.toLowerCase(Locale.ROOT);
+        return entry instanceof SetupJob job ? job.name() : ((ServerInstance) entry).name();
+    }
+
+    /** A row was dragged to another place in the list: that is the order from now on. */
+    private void reorder(List<Object> entries) {
+        IOException failed = null;
+        try {
+            manager.saveListOrder(entries.stream().map(MainFrame::entryName).toList());
+        } catch (IOException e) {
+            failed = e;
+        }
+        refreshList();
+        if (failed != null) {
+            JOptionPane.showMessageDialog(this, "The new order couldn't be saved, so it only lasts until Server Haven is"
+                    + " closed:\n" + failed.getMessage(), "Couldn't save the order", JOptionPane.WARNING_MESSAGE);
+        }
     }
 
     private void refreshList() {
@@ -289,7 +302,7 @@ public final class MainFrame extends JFrame {
         listModel.clear();
         List<Object> entries = new ArrayList<>(manager.servers());
         entries.addAll(jobs);
-        entries.sort(Comparator.comparing(MainFrame::entryName));
+        entries.sort(Comparator.comparing(MainFrame::entryName, manager.listOrder()));
         for (Object entry : entries) {
             listModel.addElement(entry);
             if (entry instanceof ServerInstance s && watched.add(s)) {

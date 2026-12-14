@@ -28,8 +28,13 @@ public final class ServerManager {
             "com1", "com2", "com3", "com4", "com5", "com6", "com7", "com8", "com9",
             "lpt1", "lpt2", "lpt3", "lpt4", "lpt5", "lpt6", "lpt7", "lpt8", "lpt9");
 
+    /** Kept in the servers folder, so each folder has its own order. One server name per line. */
+    private static final String ORDER_FILE = "serverhaven-order.txt";
+
     private final List<ServerInstance> servers = new CopyOnWriteArrayList<>();
     private final List<Runnable> changeListeners = new CopyOnWriteArrayList<>();
+    /** The order the user dragged the server list into; empty if they never have. */
+    private volatile List<String> savedOrder = List.of();
     /** Servers still being set up, by lower-case name, with the port each one is going to use. */
     private final Map<String, Integer> planned = new ConcurrentHashMap<>();
     private Path rootDir;
@@ -116,7 +121,48 @@ public final class ServerManager {
         }
         servers.clear();
         servers.addAll(found);
+        savedOrder = loadOrder();
         fireChanged();
+    }
+
+    /**
+     * How to sort server names for the list: in the order the user dragged them into, with any name that isn't part of
+     * that (a newer server) after them, alphabetically. All alphabetical if they never dragged.
+     */
+    public Comparator<String> listOrder() {
+        Map<String, Integer> place = new HashMap<>();
+        for (String name : savedOrder) {
+            place.putIfAbsent(key(name), place.size());
+        }
+        return Comparator.<String>comparingInt(name -> place.getOrDefault(key(name), Integer.MAX_VALUE))
+                .thenComparing(ServerManager::key);
+    }
+
+    /** Remembers the order of the list. It is kept until Server Haven closes even if it can't be written to disk. */
+    public void saveListOrder(List<String> names) throws IOException {
+        savedOrder = List.copyOf(names);
+        Files.createDirectories(rootDir);
+        Files.write(rootDir.resolve(ORDER_FILE), savedOrder, StandardCharsets.UTF_8);
+    }
+
+    private List<String> loadOrder() {
+        Path file = rootDir.resolve(ORDER_FILE);
+        if (Files.isRegularFile(file)) {
+            try {
+                return Files.readAllLines(file, StandardCharsets.UTF_8).stream().filter(line -> !line.isBlank()).toList();
+            } catch (IOException ignored) { }
+        }
+        return List.of();
+    }
+
+    /** Takes a deleted server out of the order, so a new one with the same name doesn't take over its place. */
+    private void forgetPlace(String serverName) {
+        List<String> rest = savedOrder.stream().filter(name -> !key(name).equals(key(serverName))).toList();
+        if (rest.size() < savedOrder.size()) {
+            try {
+                saveListOrder(rest);
+            } catch (IOException ignored) { }
+        }
     }
 
     public void setRootDir(Path newRoot) throws IOException {
@@ -210,6 +256,7 @@ public final class ServerManager {
             throw new IOException(message.toString());
         }
         servers.remove(server);
+        forgetPlace(server.name());
         fireChanged();
         return zip;
     }

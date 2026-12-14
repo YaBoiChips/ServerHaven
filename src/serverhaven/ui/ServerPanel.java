@@ -28,8 +28,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Everything about one server: status and controls on top, then Console, Whitelist and Settings tabs with shortcuts to
- * the server's folders beside them.
+ * Everything about one server: status and controls on top, then the tabs (Console, Mods or Plugins, Data packs,
+ * Whitelist and Settings) with shortcuts to the server's folders beside them.
  */
 final class ServerPanel extends JPanel {
     private final ServerInstance server;
@@ -80,11 +80,12 @@ final class ServerPanel extends JPanel {
         pages.setOpaque(false);
         List<String> tabNames = new ArrayList<>();
         addPage(console, "Console", tabNames);
-        addPage(whitelist, "Whitelist", tabNames);
         if (extras != null) {
             addPage(extras, extrasTitle, tabNames);
         }
         addPage(dataPacks, "Data packs", tabNames);
+        // Whitelist is always the second last tab, just before Settings.
+        addPage(whitelist, "Whitelist", tabNames);
         addPage(settings, "Settings", tabNames);
         tabBar = new TabBar(this::onTab, tabNames.toArray(new String[0]));
 
